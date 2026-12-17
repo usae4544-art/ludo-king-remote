@@ -1,0 +1,16 @@
+{
+  "name": "ludo-king-remote",
+  "version": "1.0.0",
+  "description": "Full Ludo King game with Pairing Code Remote Dice Controller (Web App + Android APK)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node scripts/build-standalone.mjs",
+    "icons": "node scripts/generate-icons.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}
