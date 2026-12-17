@@ -12,14 +12,17 @@ import com.ludoking.remote.pro.data.ProfileStore
 import com.ludoking.remote.pro.engine.BoardGeometry
 import com.ludoking.remote.pro.engine.BoardPoint
 import com.ludoking.remote.pro.engine.LudoEngine
+import com.ludoking.remote.pro.model.ActiveChatBubble
 import com.ludoking.remote.pro.model.BoardTheme
 import com.ludoking.remote.pro.model.BotDifficulty
+import com.ludoking.remote.pro.model.ChatMessage
 import com.ludoking.remote.pro.model.GameMode
 import com.ludoking.remote.pro.model.LegalMove
 import com.ludoking.remote.pro.model.MatchState
 import com.ludoking.remote.pro.model.MoveKind
 import com.ludoking.remote.pro.model.OnlineMember
 import com.ludoking.remote.pro.model.OnlineRoomUiState
+import com.ludoking.remote.pro.model.PeerMediaState
 import com.ludoking.remote.pro.model.PlayerColor
 import com.ludoking.remote.pro.model.PlayerProfile
 import com.ludoking.remote.pro.model.RemoteSyncState
@@ -30,7 +33,10 @@ import com.ludoking.remote.pro.network.MatchJsonCodec
 import com.ludoking.remote.pro.network.RelayChannelConfig
 import com.ludoking.remote.pro.network.RelayRole
 import com.ludoking.remote.pro.network.RelayStatus
+import com.ludoking.remote.pro.network.RtcMeshManager
 import com.ludoking.remote.pro.network.UpdateManager
+import org.webrtc.EglBase
+import org.webrtc.VideoTrack
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -140,6 +146,23 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private var remoteRelay: HybridRelayClient? = null
     private var onlineRelay: HybridRelayClient? = null
     private var remotePeerSeenAt: Long = 0L
+    private val seenChatIds = LinkedHashSet<String>()
+
+    private val rtcMesh = RtcMeshManager(application) { toPeerId, signalKind, payload ->
+        val relay = onlineRelay ?: return@RtcMeshManager
+        relay.send(
+            JSONObject()
+                .put("type", "RTC_SIGNAL")
+                .put("fromPeerId", relay.selfId)
+                .put("toPeerId", toPeerId)
+                .put("signalKind", signalKind)
+                .put("payload", payload)
+        )
+    }
+
+    val localVideoTrack: StateFlow<VideoTrack?> = rtcMesh.localVideoTrack
+    val remoteVideoTracks: StateFlow<Map<String, VideoTrack>> = rtcMesh.remoteVideoTracks
+    fun getRtcEglBase(): EglBase? = rtcMesh.eglBase
 
     private var turnJob: Job? = null
     private var remoteConnectJob: Job? = null
@@ -825,8 +848,39 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val m = _ui.value.match ?: return
-        if (m.mode != GameMode.ONLINE_ROOM) return
+        val m = _ui.value.match
+        if (type == "ONLINE_CHAT") {
+            handleIncomingChat(msg)
+            // Forward guest chat to all guests
+            onlineRelay?.send(msg)
+            return
+        }
+
+        if (type == "ONLINE_MEDIA_STATE") {
+            val col = PlayerColor.fromKey(msg.optString("color")) ?: return
+            val micOn = msg.optBoolean("micOn", true)
+            val camOn = msg.optBoolean("camOn", true)
+            updatePeerMedia(col, micOn, camOn)
+            onlineRelay?.send(msg)
+            return
+        }
+
+        if (type == "RTC_SIGNAL") {
+            val toPeerId = msg.optString("toPeerId", "")
+            val fromPeerId = msg.optString("fromPeerId", senderId)
+            val myId = onlineRelay?.selfId.orEmpty()
+            if (toPeerId == myId) {
+                val kind = msg.optString("signalKind", "")
+                val payload = msg.optJSONObject("payload") ?: return
+                rtcMesh.handleSignal(fromPeerId, kind, payload)
+            } else if (toPeerId.isNotEmpty()) {
+                // Relay signaling packet to target Guest
+                onlineRelay?.send(msg)
+            }
+            return
+        }
+
+        if (m == null || m.mode != GameMode.ONLINE_ROOM) return
 
         if (type == "ONLINE_ROLL") {
             val turnId = msg.optInt("turnId", -1)
@@ -872,6 +926,31 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        if (type == "ONLINE_CHAT") {
+            handleIncomingChat(msg)
+            return
+        }
+
+        if (type == "ONLINE_MEDIA_STATE") {
+            val col = PlayerColor.fromKey(msg.optString("color")) ?: return
+            val micOn = msg.optBoolean("micOn", true)
+            val camOn = msg.optBoolean("camOn", true)
+            updatePeerMedia(col, micOn, camOn)
+            return
+        }
+
+        if (type == "RTC_SIGNAL") {
+            val toPeerId = msg.optString("toPeerId", "")
+            val fromPeerId = msg.optString("fromPeerId", "")
+            val myId = onlineRelay?.selfId.orEmpty()
+            if (toPeerId == myId && fromPeerId.isNotEmpty()) {
+                val kind = msg.optString("signalKind", "")
+                val payload = msg.optJSONObject("payload") ?: return
+                rtcMesh.handleSignal(fromPeerId, kind, payload)
+            }
+            return
+        }
+
         if (type == "ONLINE_MATCH_STATE") {
             val myColor = _ui.value.onlineUi.myColor
             val decoded = MatchJsonCodec.decodeOnlineMatch(msg, myColor) ?: return
@@ -904,6 +983,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     onlineUi = cur.onlineUi.copy(connecting = false, inRoom = true)
                 )
             }
+            ensureRtcMeshActive()
         }
     }
 
@@ -939,6 +1019,200 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         }
         broadcastOnlineMatchState()
         broadcastHostState()
+        ensureRtcMeshActive()
+    }
+
+    // ================= ONLINE CAMERA / MIC / IN-GAME CHAT =================
+
+    fun onAvPermissionsResult(micGranted: Boolean, camGranted: Boolean) {
+        _ui.update { cur ->
+            val myCol = cur.onlineUi.myColor
+            val nextMedia = cur.onlineUi.peerMedia + (myCol to PeerMediaState(micGranted, camGranted))
+            cur.copy(
+                onlineUi = cur.onlineUi.copy(
+                    hasAvPermissions = micGranted || camGranted,
+                    micEnabled = micGranted,
+                    camEnabled = camGranted,
+                    peerMedia = nextMedia
+                )
+            )
+        }
+        if (_ui.value.match?.mode == GameMode.ONLINE_ROOM) {
+            ensureRtcMeshActive()
+            broadcastMyMediaState()
+        }
+    }
+
+    private fun ensureRtcMeshActive() {
+        val relay = onlineRelay ?: return
+        val oui = _ui.value.onlineUi
+        val peerIds = oui.members.map { it.peerId }
+        if (peerIds.size < 2) return
+        rtcMesh.start(
+            selfPeerId = relay.selfId,
+            peerIds = peerIds,
+            micOn = oui.micEnabled,
+            camOn = oui.camEnabled
+        )
+        broadcastMyMediaState()
+    }
+
+    fun toggleOnlineMic() {
+        val next = !_ui.value.onlineUi.micEnabled
+        sound.haptic(12)
+        _ui.update { cur ->
+            val col = cur.onlineUi.myColor
+            val curPeer = cur.onlineUi.peerMedia[col] ?: PeerMediaState()
+            cur.copy(
+                onlineUi = cur.onlineUi.copy(
+                    micEnabled = next,
+                    peerMedia = cur.onlineUi.peerMedia + (col to curPeer.copy(micOn = next))
+                )
+            )
+        }
+        rtcMesh.setMicEnabled(next)
+        broadcastMyMediaState()
+    }
+
+    fun toggleOnlineCam() {
+        val next = !_ui.value.onlineUi.camEnabled
+        sound.haptic(12)
+        _ui.update { cur ->
+            val col = cur.onlineUi.myColor
+            val curPeer = cur.onlineUi.peerMedia[col] ?: PeerMediaState()
+            cur.copy(
+                onlineUi = cur.onlineUi.copy(
+                    camEnabled = next,
+                    peerMedia = cur.onlineUi.peerMedia + (col to curPeer.copy(camOn = next))
+                )
+            )
+        }
+        rtcMesh.setCamEnabled(next)
+        broadcastMyMediaState()
+    }
+
+    fun flipOnlineCamera() {
+        sound.haptic(10)
+        _ui.update { cur ->
+            cur.copy(onlineUi = cur.onlineUi.copy(frontCamera = !cur.onlineUi.frontCamera))
+        }
+        rtcMesh.flipCamera()
+    }
+
+    private fun broadcastMyMediaState() {
+        val oui = _ui.value.onlineUi
+        onlineRelay?.send(
+            JSONObject()
+                .put("type", "ONLINE_MEDIA_STATE")
+                .put("color", oui.myColor.name.lowercase())
+                .put("micOn", oui.micEnabled)
+                .put("camOn", oui.camEnabled)
+        )
+    }
+
+    private fun updatePeerMedia(color: PlayerColor, micOn: Boolean, camOn: Boolean) {
+        _ui.update { cur ->
+            cur.copy(
+                onlineUi = cur.onlineUi.copy(
+                    peerMedia = cur.onlineUi.peerMedia + (color to PeerMediaState(micOn, camOn))
+                )
+            )
+        }
+    }
+
+    fun openChatSheet() {
+        _ui.update {
+            it.copy(onlineUi = it.onlineUi.copy(chatOpen = true, unreadChatCount = 0))
+        }
+    }
+
+    fun closeChatSheet() {
+        _ui.update {
+            it.copy(onlineUi = it.onlineUi.copy(chatOpen = false, unreadChatCount = 0))
+        }
+    }
+
+    fun sendOnlineChat(rawText: String) {
+        val text = rawText.trim().take(120)
+        if (text.isEmpty()) return
+        val relay = onlineRelay ?: return
+        val oui = _ui.value.onlineUi
+        val myName = oui.playerName.ifBlank { _ui.value.profile.name }
+        val msgId = "chat_${relay.selfId}_${System.currentTimeMillis().toString(36)}"
+        val payload = JSONObject()
+            .put("type", "ONLINE_CHAT")
+            .put("chatId", msgId)
+            .put("senderPeerId", relay.selfId)
+            .put("senderName", myName)
+            .put("senderColor", oui.myColor.name.lowercase())
+            .put("text", text)
+            .put("chatTs", System.currentTimeMillis())
+
+        handleIncomingChat(payload)
+        relay.send(payload)
+    }
+
+    private fun handleIncomingChat(msg: JSONObject) {
+        val chatId = msg.optString("chatId", "")
+        if (chatId.isEmpty()) return
+        if (seenChatIds.contains(chatId)) return
+        seenChatIds.add(chatId)
+        if (seenChatIds.size > 200) {
+            seenChatIds.remove(seenChatIds.first())
+        }
+
+        val senderColor = PlayerColor.fromKey(msg.optString("senderColor")) ?: PlayerColor.BLUE
+        val senderName = msg.optString("senderName", senderColor.title).take(14)
+        val text = msg.optString("text", "").take(120)
+        if (text.isEmpty()) return
+
+        val entry = ChatMessage(
+            id = chatId,
+            senderPeerId = msg.optString("senderPeerId", ""),
+            senderName = senderName,
+            senderColor = senderColor,
+            text = text,
+            timestamp = msg.optLong("chatTs", System.currentTimeMillis())
+        )
+
+        val bubble = ActiveChatBubble(
+            messageId = chatId,
+            color = senderColor,
+            senderName = senderName,
+            text = text
+        )
+
+        _ui.update { cur ->
+            val updatedList = (cur.onlineUi.chatMessages + entry).takeLast(60)
+            val incUnread = if (cur.onlineUi.chatOpen) 0 else cur.onlineUi.unreadChatCount + 1
+            cur.copy(
+                onlineUi = cur.onlineUi.copy(
+                    chatMessages = updatedList,
+                    unreadChatCount = incUnread,
+                    activeBubbles = cur.onlineUi.activeBubbles + (senderColor to bubble)
+                )
+            )
+        }
+
+        if (! _ui.value.onlineUi.chatOpen) {
+            sound.playRemoteTap()
+        }
+
+        viewModelScope.launch {
+            delay(3400)
+            _ui.update { cur ->
+                val curBubble = cur.onlineUi.activeBubbles[senderColor]
+                if (curBubble?.messageId == chatId) {
+                    cur.copy(
+                        onlineUi = cur.onlineUi.copy(
+                            activeBubbles = cur.onlineUi.activeBubbles - senderColor
+                        )
+                    )
+                } else {
+                    cur
+                }
+            }
+        }
     }
 
     private fun broadcastOnlineMatchState() {
@@ -951,6 +1225,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         onlineConnectJob?.cancel()
         onlineRelay?.close()
         onlineRelay = null
+        rtcMesh.stop()
+        seenChatIds.clear()
         _ui.update { cur ->
             cur.copy(
                 onlineUi = OnlineRoomUiState(playerName = cur.profile.name)
@@ -1176,6 +1452,10 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun handleBackPressed(): Boolean {
         val state = _ui.value
+        if (state.onlineUi.chatOpen) {
+            closeChatSheet()
+            return true
+        }
         if (state.showPairingDialog) {
             closePairingDialog()
             return true
@@ -1215,6 +1495,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         hostRelay?.close()
         remoteRelay?.close()
         onlineRelay?.close()
+        rtcMesh.stop()
         sound.release()
     }
 }

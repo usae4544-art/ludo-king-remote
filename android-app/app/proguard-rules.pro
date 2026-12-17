@@ -1,5 +1,3 @@
-# Keep WebView JavascriptInterface methods
 -keepattributes JavascriptInterface
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

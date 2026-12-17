@@ -173,6 +173,27 @@ data class OnlineMember(
     val isHost: Boolean
 )
 
+data class ChatMessage(
+    val id: String,
+    val senderPeerId: String,
+    val senderName: String,
+    val senderColor: PlayerColor,
+    val text: String,
+    val timestamp: Long
+)
+
+data class PeerMediaState(
+    val micOn: Boolean = true,
+    val camOn: Boolean = true
+)
+
+data class ActiveChatBubble(
+    val messageId: String,
+    val color: PlayerColor,
+    val senderName: String,
+    val text: String
+)
+
 data class OnlineRoomUiState(
     val isHost: Boolean = true,
     val roomCode: String = "",
@@ -185,5 +206,14 @@ data class OnlineRoomUiState(
     val myColor: PlayerColor = PlayerColor.BLUE,
     val members: List<OnlineMember> = emptyList(),
     val statusMessage: String = "",
-    val errorMsg: String = ""
+    val errorMsg: String = "",
+    val micEnabled: Boolean = true,
+    val camEnabled: Boolean = true,
+    val frontCamera: Boolean = true,
+    val hasAvPermissions: Boolean = false,
+    val peerMedia: Map<PlayerColor, PeerMediaState> = emptyMap(),
+    val chatMessages: List<ChatMessage> = emptyList(),
+    val unreadChatCount: Int = 0,
+    val chatOpen: Boolean = false,
+    val activeBubbles: Map<PlayerColor, ActiveChatBubble> = emptyMap()
 )

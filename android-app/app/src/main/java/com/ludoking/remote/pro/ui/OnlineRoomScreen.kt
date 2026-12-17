@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,9 +57,19 @@ fun OnlineRoomScreen(
     onJoinRoom: () -> Unit,
     onStartMatch: () -> Unit,
     onCopyCode: (String) -> Unit,
+    onRequestAvPermissions: () -> Unit,
+    onToggleMic: () -> Unit,
+    onToggleCam: () -> Unit,
+    onOpenChat: () -> Unit,
+    onCloseChat: () -> Unit,
+    onSendChat: (String) -> Unit,
     formatCode: (String) -> String
 ) {
     var createTab by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        onRequestAvPermissions()
+    }
 
     Box(
         modifier = Modifier
@@ -321,6 +332,48 @@ fun OnlineRoomScreen(
                         }
                     }
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onToggleMic,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                if (state.micEnabled) "🎤 Mic ON" else "🔇 Mic OFF",
+                                color = if (state.micEnabled) Color(0xFF4ADE80) else Color(0xFFF87171),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onToggleCam,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                if (state.camEnabled) "📷 Cam ON" else "📷 Cam OFF",
+                                color = if (state.camEnabled) Color(0xFF60A5FA) else Color(0xFF94A3B8),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onOpenChat,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                if (state.unreadChatCount > 0) "💬 (${state.unreadChatCount})" else "💬 Chat",
+                                color = Color(0xFFFDE047),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
                     if (state.isHost) {
                         Button(
                             onClick = onStartMatch,
@@ -339,5 +392,14 @@ fun OnlineRoomScreen(
                 }
             }
         }
+    }
+
+    if (state.chatOpen) {
+        OnlineChatDialog(
+            messages = state.chatMessages,
+            myColor = state.myColor,
+            onSend = onSendChat,
+            onDismiss = onCloseChat
+        )
     }
 }

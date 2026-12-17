@@ -50,14 +50,20 @@ import androidx.compose.ui.unit.sp
 import com.ludoking.remote.pro.BuildConfig
 import com.ludoking.remote.pro.model.GameMode
 import com.ludoking.remote.pro.model.MatchState
+import com.ludoking.remote.pro.model.PeerMediaState
 import com.ludoking.remote.pro.model.PlayerColor
 import com.ludoking.remote.pro.model.TurnPhase
 import com.ludoking.remote.pro.viewmodel.AppUiState
+import org.webrtc.EglBase
+import org.webrtc.VideoTrack
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GameScreen(
     state: AppUiState,
+    localVideoTrack: VideoTrack?,
+    remoteVideoTracks: Map<String, VideoTrack>,
+    eglBase: EglBase?,
     onDiceClick: (PlayerColor) -> Unit,
     onPawnTap: (PlayerColor, Int) -> Unit,
     onToggleSound: () -> Unit,
@@ -69,6 +75,13 @@ fun GameScreen(
     onRotateCode: () -> Unit,
     onRestartMatch: () -> Unit,
     onExitHome: () -> Unit,
+    onToggleMic: () -> Unit,
+    onToggleCam: () -> Unit,
+    onFlipCam: () -> Unit,
+    onRequestAvPermissions: () -> Unit,
+    onOpenChat: () -> Unit,
+    onCloseChat: () -> Unit,
+    onSendChat: (String) -> Unit,
     formatCode: (String) -> String
 ) {
     val match = state.match ?: return
@@ -157,32 +170,63 @@ fun GameScreen(
             }
 
             // Top Corner Pods (Red & Green)
-            val onlineMine = if (match.mode == GameMode.ONLINE_ROOM) state.onlineUi.myColor else null
+            val isOnline = match.mode == GameMode.ONLINE_ROOM
+            val onlineMine = if (isOnline) state.onlineUi.myColor else null
+
+            fun trackFor(c: PlayerColor): VideoTrack? {
+                if (!isOnline) return null
+                if (c == state.onlineUi.myColor) return localVideoTrack
+                val pid = state.onlineUi.members.firstOrNull { it.color == c }?.peerId ?: return null
+                return remoteVideoTracks[pid]
+            }
+
+            fun mediaFor(c: PlayerColor): PeerMediaState {
+                if (!isOnline) return PeerMediaState(micOn = true, camOn = false)
+                if (c == state.onlineUi.myColor) {
+                    return PeerMediaState(state.onlineUi.micEnabled, state.onlineUi.camEnabled)
+                }
+                return state.onlineUi.peerMedia[c] ?: PeerMediaState(micOn = true, camOn = true)
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val mRed = mediaFor(PlayerColor.RED)
                 PlayerCornerPod(
                     match = match,
                     color = PlayerColor.RED,
                     alignLeft = true,
                     rollingFace = state.rollingFace,
                     onlineMyColor = onlineMine,
+                    isOnlineMode = isOnline,
+                    videoTrack = trackFor(PlayerColor.RED),
+                    eglBase = eglBase,
+                    camOn = mRed.camOn,
+                    micOn = mRed.micOn,
+                    mirror = isOnline && state.onlineUi.myColor == PlayerColor.RED && state.onlineUi.frontCamera,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
+                val mGreen = mediaFor(PlayerColor.GREEN)
                 PlayerCornerPod(
                     match = match,
                     color = PlayerColor.GREEN,
                     alignLeft = false,
                     rollingFace = state.rollingFace,
                     onlineMyColor = onlineMine,
+                    isOnlineMode = isOnline,
+                    videoTrack = trackFor(PlayerColor.GREEN),
+                    eglBase = eglBase,
+                    camOn = mGreen.camOn,
+                    micOn = mGreen.micOn,
+                    mirror = isOnline && state.onlineUi.myColor == PlayerColor.GREEN && state.onlineUi.frontCamera,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // 15x15 Ludo Board
+            // 15x15 Ludo Board + Floating Speech Bubbles
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -198,6 +242,25 @@ fun GameScreen(
                     onPawnTapped = onPawnTap,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (isOnline) {
+                    FloatingChatBubble(
+                        bubble = state.onlineUi.activeBubbles[PlayerColor.RED],
+                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                    )
+                    FloatingChatBubble(
+                        bubble = state.onlineUi.activeBubbles[PlayerColor.GREEN],
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                    )
+                    FloatingChatBubble(
+                        bubble = state.onlineUi.activeBubbles[PlayerColor.BLUE],
+                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
+                    )
+                    FloatingChatBubble(
+                        bubble = state.onlineUi.activeBubbles[PlayerColor.YELLOW],
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                    )
+                }
             }
 
             // Bottom Corner Pods (Blue & Yellow)
@@ -205,23 +268,63 @@ fun GameScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val mBlue = mediaFor(PlayerColor.BLUE)
                 PlayerCornerPod(
                     match = match,
                     color = PlayerColor.BLUE,
                     alignLeft = true,
                     rollingFace = state.rollingFace,
                     onlineMyColor = onlineMine,
+                    isOnlineMode = isOnline,
+                    videoTrack = trackFor(PlayerColor.BLUE),
+                    eglBase = eglBase,
+                    camOn = mBlue.camOn,
+                    micOn = mBlue.micOn,
+                    mirror = isOnline && state.onlineUi.myColor == PlayerColor.BLUE && state.onlineUi.frontCamera,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
+                val mYellow = mediaFor(PlayerColor.YELLOW)
                 PlayerCornerPod(
                     match = match,
                     color = PlayerColor.YELLOW,
                     alignLeft = false,
                     rollingFace = state.rollingFace,
                     onlineMyColor = onlineMine,
+                    isOnlineMode = isOnline,
+                    videoTrack = trackFor(PlayerColor.YELLOW),
+                    eglBase = eglBase,
+                    camOn = mYellow.camOn,
+                    micOn = mYellow.micOn,
+                    mirror = isOnline && state.onlineUi.myColor == PlayerColor.YELLOW && state.onlineUi.frontCamera,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Online Camera / Mic / Quick Chat Bar
+            if (isOnline) {
+                OnlineMediaAndChatStrip(
+                    micOn = state.onlineUi.micEnabled,
+                    camOn = state.onlineUi.camEnabled,
+                    unreadCount = state.onlineUi.unreadChatCount,
+                    onToggleMic = {
+                        if (!state.onlineUi.hasAvPermissions && !state.onlineUi.micEnabled) {
+                            onRequestAvPermissions()
+                        } else {
+                            onToggleMic()
+                        }
+                    },
+                    onToggleCam = {
+                        if (!state.onlineUi.hasAvPermissions && !state.onlineUi.camEnabled) {
+                            onRequestAvPermissions()
+                        } else {
+                            onToggleCam()
+                        }
+                    },
+                    onFlipCam = onFlipCam,
+                    onQuickSend = onSendChat,
+                    onOpenChat = onOpenChat
                 )
             }
 
@@ -406,6 +509,16 @@ fun GameScreen(
         )
     }
 
+    // In-Game Chat Dialog
+    if (match.mode == GameMode.ONLINE_ROOM && state.onlineUi.chatOpen) {
+        OnlineChatDialog(
+            messages = state.onlineUi.chatMessages,
+            myColor = state.onlineUi.myColor,
+            onSend = onSendChat,
+            onDismiss = onCloseChat
+        )
+    }
+
     // Winner Podium Modal + Animated Confetti
     if (match.phase == TurnPhase.FINISHED) {
         VictoryConfettiOverlay()
@@ -479,6 +592,12 @@ private fun PlayerCornerPod(
     alignLeft: Boolean,
     rollingFace: Int?,
     onlineMyColor: PlayerColor?,
+    isOnlineMode: Boolean,
+    videoTrack: VideoTrack?,
+    eglBase: EglBase?,
+    camOn: Boolean,
+    micOn: Boolean,
+    mirror: Boolean,
     onDiceClick: (PlayerColor) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -536,21 +655,16 @@ private fun PlayerCornerPod(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Color(color.primaryHex))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    if (seat.rank != null) "#${seat.rank}" else color.title.take(1),
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black
-                )
-            }
+            RtcVideoPipBox(
+                color = color,
+                rankText = if (seat.rank != null) "#${seat.rank}" else null,
+                videoTrack = videoTrack,
+                eglBase = eglBase,
+                camOn = isOnlineMode && camOn && seat.active,
+                micOn = micOn,
+                mirror = mirror,
+                showMediaBadges = isOnlineMode && seat.active
+            )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(

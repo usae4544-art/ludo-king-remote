@@ -1,9 +1,12 @@
 package com.ludoking.remote.pro
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.ludoking.remote.pro.ui.GameScreen
 import com.ludoking.remote.pro.ui.HomeScreen
 import com.ludoking.remote.pro.ui.OnlineRoomScreen
@@ -33,6 +37,28 @@ import com.ludoking.remote.pro.viewmodel.LudoViewModel
 class MainActivity : ComponentActivity() {
 
     private val vm: LudoViewModel by viewModels()
+
+    private val avPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val mic = result[Manifest.permission.RECORD_AUDIO]
+            ?: (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+        val cam = result[Manifest.permission.CAMERA]
+            ?: (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+        vm.onAvPermissionsResult(micGranted = mic, camGranted = cam)
+    }
+
+    private fun requestAvPermissions() {
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val hasCam = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (hasMic && hasCam) {
+            vm.onAvPermissionsResult(micGranted = true, camGranted = true)
+        } else {
+            avPermissionLauncher.launch(
+                arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+            )
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +74,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val state by vm.ui.collectAsState()
+            val localTrack by vm.localVideoTrack.collectAsState()
+            val remoteTracks by vm.remoteVideoTracks.collectAsState()
 
             MaterialTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -71,6 +99,9 @@ class MainActivity : ComponentActivity() {
 
                         AppRoute.GAME -> GameScreen(
                             state = state,
+                            localVideoTrack = localTrack,
+                            remoteVideoTracks = remoteTracks,
+                            eglBase = vm.getRtcEglBase(),
                             onDiceClick = vm::onDiceTapped,
                             onPawnTap = vm::onBoardPawnTapped,
                             onToggleSound = vm::toggleSound,
@@ -82,6 +113,13 @@ class MainActivity : ComponentActivity() {
                             onRotateCode = vm::rotateHostCode,
                             onRestartMatch = vm::restartMatch,
                             onExitHome = vm::exitMatchToHome,
+                            onToggleMic = vm::toggleOnlineMic,
+                            onToggleCam = vm::toggleOnlineCam,
+                            onFlipCam = vm::flipOnlineCamera,
+                            onRequestAvPermissions = { requestAvPermissions() },
+                            onOpenChat = vm::openChatSheet,
+                            onCloseChat = vm::closeChatSheet,
+                            onSendChat = vm::sendOnlineChat,
                             formatCode = vm::formatCode
                         )
 
@@ -107,6 +145,12 @@ class MainActivity : ComponentActivity() {
                             onJoinRoom = vm::joinOnlineRoom,
                             onStartMatch = vm::startOnlineMatch,
                             onCopyCode = vm::copyCode,
+                            onRequestAvPermissions = { requestAvPermissions() },
+                            onToggleMic = vm::toggleOnlineMic,
+                            onToggleCam = vm::toggleOnlineCam,
+                            onOpenChat = vm::openChatSheet,
+                            onCloseChat = vm::closeChatSheet,
+                            onSendChat = vm::sendOnlineChat,
                             formatCode = vm::formatCode
                         )
                     }

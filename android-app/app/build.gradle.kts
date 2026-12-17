@@ -11,8 +11,12 @@ android {
         applicationId = "com.ludoking.remote.pro"
         minSdk = 24
         targetSdk = 34
-        versionCode = 300
-        versionName = "3.0.0"
+        versionCode = 400
+        versionName = "4.0.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildFeatures {
@@ -67,6 +71,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.github.webrtc-sdk:android:125.6422.05")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

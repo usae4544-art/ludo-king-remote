@@ -80,7 +80,7 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           APK="${{ steps.meta.outputs.apk }}"
-          NOTES="Ludo King ${TAG} — 100% Native Jetpack Compose Android App (Ad-Free, Offline Pass & Play, Vs Computer AI, Quick Ludo, Board Themes) + Offline LAN/Hotspot & Online Pairing Code Remote Controller."
+          NOTES="Ludo King ${TAG} — Live Video Camera PIP, Voice Mic (Mute/Unmute & Cam ON/OFF), aur Live In-Game Chat + Quick Emojis added to Online Friends Room!"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
