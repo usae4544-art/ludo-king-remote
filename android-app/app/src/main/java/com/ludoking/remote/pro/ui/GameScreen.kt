@@ -1,0 +1,569 @@
+package com.ludoking.remote.pro.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ludoking.remote.pro.model.MatchState
+import com.ludoking.remote.pro.model.PlayerColor
+import com.ludoking.remote.pro.model.TurnPhase
+import com.ludoking.remote.pro.viewmodel.AppUiState
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun GameScreen(
+    state: AppUiState,
+    onDiceClick: (PlayerColor) -> Unit,
+    onPawnTap: (PlayerColor, Int) -> Unit,
+    onToggleSound: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onCloseSettings: () -> Unit,
+    onOpenPairing: () -> Unit,
+    onClosePairing: () -> Unit,
+    onCopyCode: () -> Unit,
+    onRotateCode: () -> Unit,
+    onRestartMatch: () -> Unit,
+    onExitHome: () -> Unit,
+    formatCode: (String) -> String
+) {
+    val match = state.match ?: return
+    val theme = state.profile.selectedTheme
+
+    var crownTaps by remember { mutableIntStateOf(0) }
+    var lastCrownTapAt by remember { mutableLongStateOf(0L) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(theme.bgTop), Color(theme.bgBottom))))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Top Bar (discreet — no visible remote indicators!)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xCC091944))
+                        .border(1.5.dp, Color(0x88FACC15), RoundedCornerShape(12.dp))
+                        .combinedClickable(
+                            onClick = onOpenSettings,
+                            onLongClick = onOpenPairing
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xCC091944))
+                        .border(1.5.dp, Color(0x88FACC15), RoundedCornerShape(50))
+                        .combinedClickable(
+                            onClick = {
+                                val now = System.currentTimeMillis()
+                                crownTaps = if (now - lastCrownTapAt < 1200L) crownTaps + 1 else 1
+                                lastCrownTapAt = now
+                                if (crownTaps >= 3) {
+                                    crownTaps = 0
+                                    onOpenPairing()
+                                }
+                            }
+                        )
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("👑", fontSize = 16.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "LUDO KING",
+                        color = Color(0xFFFDE047),
+                        fontWeight = FontWeight.Black,
+                        fontSize = 15.sp,
+                        letterSpacing = 1.sp
+                    )
+                }
+
+                IconButton(
+                    onClick = onToggleSound,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xCC091944))
+                        .border(1.5.dp, Color(0x88FACC15), RoundedCornerShape(12.dp))
+                ) {
+                    Icon(
+                        imageVector = if (state.profile.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                        contentDescription = "Sound",
+                        tint = Color(0xFFFDE047)
+                    )
+                }
+            }
+
+            // Top Corner Pods (Red & Green)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PlayerCornerPod(
+                    match = match,
+                    color = PlayerColor.RED,
+                    alignLeft = true,
+                    rollingFace = state.rollingFace,
+                    onDiceClick = onDiceClick,
+                    modifier = Modifier.weight(1f)
+                )
+                PlayerCornerPod(
+                    match = match,
+                    color = PlayerColor.GREEN,
+                    alignLeft = false,
+                    rollingFace = state.rollingFace,
+                    onDiceClick = onDiceClick,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // 15x15 Ludo Board
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                LudoBoardCanvas(
+                    match = match,
+                    theme = theme,
+                    legalMoves = state.legalMoves,
+                    animatingPawn = state.animatingPawn,
+                    burst = state.burst,
+                    onPawnTapped = onPawnTap,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // Bottom Corner Pods (Blue & Yellow)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PlayerCornerPod(
+                    match = match,
+                    color = PlayerColor.BLUE,
+                    alignLeft = true,
+                    rollingFace = state.rollingFace,
+                    onDiceClick = onDiceClick,
+                    modifier = Modifier.weight(1f)
+                )
+                PlayerCornerPod(
+                    match = match,
+                    color = PlayerColor.YELLOW,
+                    alignLeft = false,
+                    rollingFace = state.rollingFace,
+                    onDiceClick = onDiceClick,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Bottom Status Strip
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xCC06112E))
+                    .border(1.dp, Color(0x4494A3B8), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    match.statusMessage,
+                    color = Color(0xFFE0F2FE),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+
+    // Normal Settings Dialog
+    if (state.showSettingsDialog) {
+        var verTaps by remember { mutableIntStateOf(0) }
+        var lastVerTap by remember { mutableLongStateOf(0L) }
+
+        AlertDialog(
+            onDismissRequest = onCloseSettings,
+            containerColor = Color(0xFF0E245C),
+            titleContentColor = Color.White,
+            title = { Text("Game Settings", fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = onToggleSound,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF))
+                    ) {
+                        Text(if (state.profile.soundEnabled) "🔊 Sound: ON" else "🔇 Sound: OFF", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = onRestartMatch,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF))
+                    ) {
+                        Text("🔄 Restart Match", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = onExitHome,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C))
+                    ) {
+                        Text("🏠 Exit to Lobby", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = onCloseSettings,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155))
+                    ) {
+                        Text("Resume Game", fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "Ludo King • v2.0.0",
+                        color = Color(0xFF93C5FD),
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .combinedClickable(
+                                onClick = {
+                                    val now = System.currentTimeMillis()
+                                    verTaps = if (now - lastVerTap < 1200L) verTaps + 1 else 1
+                                    lastVerTap = now
+                                    if (verTaps >= 3) {
+                                        verTaps = 0
+                                        onOpenPairing()
+                                    }
+                                }
+                            )
+                            .padding(top = 4.dp)
+                    )
+                }
+            },
+            confirmButton = {}
+        )
+    }
+
+    // Discreet Secret Pairing Drawer
+    if (state.showPairingDialog) {
+        val relayLabel = if (state.hostRelayStatus.transports.isNotEmpty()) {
+            state.hostRelayStatus.transports.joinToString(" + ")
+        } else {
+            "Offline LAN Ready"
+        }
+
+        AlertDialog(
+            onDismissRequest = onClosePairing,
+            containerColor = Color(0xFF0A0F1D),
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("📡 Remote Pairing", color = Color(0xFF7DD3FC), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                    Text(relayLabel, color = Color(0xFF94A3B8), fontSize = 11.sp)
+                }
+            },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF020617))
+                            .border(1.dp, Color(0xFF334155), RoundedCornerShape(14.dp))
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            formatCode(state.hostPairingCode),
+                            color = Color(0xFFFDE047),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 4.sp
+                        )
+                    }
+                    Text(
+                        text = if (state.remotePeerConnected) {
+                            "Remote Connected ✓ (${state.remoteTransportLabel})"
+                        } else {
+                            "Waiting for Phone 2..."
+                        },
+                        color = if (state.remotePeerConnected) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Phone 2 par Remote Pad kholkar ye 6-digit code daalein. Same Wi-Fi/Hotspot par bina internet bhi chalega.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onCopyCode,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E40AF))
+                        ) {
+                            Text("Copy", fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = onRotateCode,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155))
+                        ) {
+                            Text("New Code", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = onClosePairing,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF1E1B08))
+                ) {
+                    Text("Hide", fontWeight = FontWeight.Black)
+                }
+            }
+        )
+    }
+
+    // Winner Podium Modal
+    if (match.phase == TurnPhase.FINISHED) {
+        val medals = listOf("🥇 1st", "🥈 2nd", "🥉 3rd", "4th")
+        AlertDialog(
+            onDismissRequest = {},
+            containerColor = Color(0xFF0E245C),
+            title = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("🏆", fontSize = 42.sp)
+                    Text("Match Complete!", color = Color(0xFFFACC15), fontWeight = FontWeight.Black)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    match.winners.forEachIndexed { idx, col ->
+                        val seat = match.players[col]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x99060E24))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(medals.getOrElse(idx) { "#${idx + 1}" }, color = Color.White, fontWeight = FontWeight.Black, modifier = Modifier.width(62.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(col.primaryHex))
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(seat?.name ?: col.title, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onRestartMatch,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF1E1B08))
+                    ) {
+                        Text("Play Again", fontWeight = FontWeight.Black)
+                    }
+                    Button(
+                        onClick = onExitHome,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF334155))
+                    ) {
+                        Text("Main Menu", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PlayerCornerPod(
+    match: MatchState,
+    color: PlayerColor,
+    alignLeft: Boolean,
+    rollingFace: Int?,
+    onDiceClick: (PlayerColor) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val seat = match.players[color] ?: return
+    val isTurn = seat.active && match.currentColor == color && match.phase != TurnPhase.FINISHED
+    val canClickDice = isTurn && match.phase == TurnPhase.ROLL && !seat.isAi
+    val isRolling = isTurn && match.phase == TurnPhase.ROLLING
+    val diceVal = when {
+        isRolling -> rollingFace ?: 6
+        isTurn -> match.diceValue ?: 6
+        else -> 1
+    }
+
+    val subText = when {
+        !seat.active -> ""
+        seat.rank != null -> if (seat.rank == 1) "Winner 👑" else "Rank #${seat.rank}"
+        isTurn && match.phase == TurnPhase.ROLL -> if (seat.isAi) "Thinking..." else "Tap Dice!"
+        isTurn && match.phase == TurnPhase.SELECT -> if (seat.isAi) "Moving..." else "Pick Pawn"
+        isTurn -> "Rolling..."
+        else -> if (seat.isAi) "Bot" else "Waiting"
+    }
+
+    Row(
+        modifier = modifier
+            .alpha(if (seat.active) 1f else 0.30f)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xD808173E))
+            .border(
+                width = if (isTurn) 2.2.dp else 1.2.dp,
+                color = if (isTurn) Color(0xFFFACC15) else Color(0x4494A3B8),
+                shape = RoundedCornerShape(14.dp)
+            )
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (!alignLeft) {
+            LudoDiceBox(
+                color = color,
+                value = diceVal,
+                rolling = isRolling,
+                canRoll = canClickDice,
+                onClick = { onDiceClick(color) }
+            )
+        }
+
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(color.primaryHex))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (seat.rank != null) "#${seat.rank}" else color.title.take(1),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    seat.name,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    subText,
+                    color = if (isTurn) Color(0xFFFDE047) else Color(0xFFCBD5E1),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+
+        if (alignLeft) {
+            LudoDiceBox(
+                color = color,
+                value = diceVal,
+                rolling = isRolling,
+                canRoll = canClickDice,
+                onClick = { onDiceClick(color) }
+            )
+        }
+    }
+}

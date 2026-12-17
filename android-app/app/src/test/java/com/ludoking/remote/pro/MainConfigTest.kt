@@ -8,6 +8,6 @@ class MainConfigTest {
     @Test
     fun buildConfigMatchesExpectedPackage() {
         assertEquals("com.ludoking.remote.pro", BuildConfig.APPLICATION_ID)
-        assertTrue(BuildConfig.VERSION_CODE >= 100)
+        assertTrue(BuildConfig.VERSION_CODE >= 200)
     }
 }

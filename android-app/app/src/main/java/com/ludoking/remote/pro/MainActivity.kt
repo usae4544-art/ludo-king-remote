@@ -1,119 +1,120 @@
 package com.ludoking.remote.pro
 
-import android.annotation.SuppressLint
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.Build
 import android.os.Bundle
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
-import androidx.webkit.WebViewAssetLoader
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ludoking.remote.pro.ui.GameScreen
+import com.ludoking.remote.pro.ui.HomeScreen
+import com.ludoking.remote.pro.ui.RemoteScreen
+import com.ludoking.remote.pro.viewmodel.AppRoute
+import com.ludoking.remote.pro.viewmodel.LudoViewModel
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
 
-    private lateinit var webView: WebView
+    private val vm: LudoViewModel by viewModels()
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val assetLoader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .build()
-
-        webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.setSupportZoom(false)
-            settings.builtInZoomControls = false
-
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(
-                    view: WebView?,
-                    request: WebResourceRequest?
-                ): WebResourceResponse? {
-                    val url = request?.url ?: return null
-                    return assetLoader.shouldInterceptRequest(url)
-                }
-            }
-
-            addJavascriptInterface(AndroidBridge(this@MainActivity), "AndroidBridge")
-        }
-
-        setContentView(webView)
-        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
-
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                webView.evaluateJavascript(
-                    "(function(){ return typeof window.__onHardwareBack === 'function' ? window.__onHardwareBack() : false; })()"
-                ) { result ->
-                    if (result != "true") {
-                        isEnabled = false
-                        onBackPressedDispatcher.onBackPressed()
-                    }
+                if (!vm.handleBackPressed()) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
                 }
             }
         })
-    }
 
-    override fun onResume() {
-        super.onResume()
-        webView.onResume()
-    }
+        setContent {
+            val state by vm.ui.collectAsState()
 
-    override fun onPause() {
-        webView.onPause()
-        super.onPause()
-    }
+            MaterialTheme {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when (state.route) {
+                        AppRoute.HOME -> HomeScreen(
+                            state = state,
+                            onEditProfile = vm::updateProfile,
+                            onSelectTheme = vm::selectTheme,
+                            onToggleSound = vm::toggleSound,
+                            onUpdateSetup = vm::updateSetup,
+                            onStartMatch = vm::startMatch,
+                            onOpenRemote = vm::openRemoteMode,
+                            onToggleLobbyCode = vm::toggleLobbyCodeVisibility,
+                            onCopyCode = vm::copyHostCode,
+                            formatCode = vm::formatCode
+                        )
 
-    override fun onDestroy() {
-        webView.destroy()
-        super.onDestroy()
-    }
+                        AppRoute.GAME -> GameScreen(
+                            state = state,
+                            onDiceClick = vm::onDiceTapped,
+                            onPawnTap = vm::onBoardPawnTapped,
+                            onToggleSound = vm::toggleSound,
+                            onOpenSettings = vm::openSettingsDialog,
+                            onCloseSettings = vm::closeSettingsDialog,
+                            onOpenPairing = vm::openPairingDialog,
+                            onClosePairing = vm::closePairingDialog,
+                            onCopyCode = vm::copyHostCode,
+                            onRotateCode = vm::rotateHostCode,
+                            onRestartMatch = vm::restartMatch,
+                            onExitHome = vm::exitMatchToHome,
+                            formatCode = vm::formatCode
+                        )
 
-    inner class AndroidBridge(private val context: Context) {
-        @JavascriptInterface
-        fun haptic(ms: Int) {
-            val duration = ms.coerceIn(5, 120).toLong()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val mgr = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                mgr?.defaultVibrator?.vibrate(
-                    VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE)
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                val vib = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vib?.vibrate(VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    vib?.vibrate(duration)
+                        AppRoute.REMOTE -> RemoteScreen(
+                            state = state.remoteUi,
+                            onBack = vm::closeRemoteMode,
+                            onCodeChanged = vm::updateRemoteCodeInput,
+                            onConnect = vm::connectRemote,
+                            onDisconnect = { vm.disconnectRemote(resetInput = false) },
+                            onToggleColorFilter = vm::toggleRemoteColorFilter,
+                            onClearColorFilter = vm::clearRemoteColorFilter,
+                            onSendDice = vm::sendRemoteDiceNumber,
+                            formatCode = vm::formatCode
+                        )
+                    }
+
+                    val toast = state.toastMessage
+                    if (!toast.isNullOrEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(bottom = 26.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xEE0F172A))
+                                .border(1.dp, Color(0x99FACC15), RoundedCornerShape(50))
+                                .padding(horizontal = 18.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                toast,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
-        }
-
-        @JavascriptInterface
-        fun copyText(text: String) {
-            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cm?.setPrimaryClip(ClipData.newPlainText("Pairing Code", text))
         }
     }
 }
