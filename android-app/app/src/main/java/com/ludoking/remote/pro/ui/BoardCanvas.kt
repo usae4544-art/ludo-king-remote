@@ -74,7 +74,8 @@ fun LudoBoardCanvas(
     animatingPawn: AnimatingPawn?,
     burst: BoardBurst?,
     onPawnTapped: (PlayerColor, Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    readOnlyMirror: Boolean = false
 ) {
     val infinite = rememberInfiniteTransition(label = "pawn_pulse")
     val pulse by infinite.animateFloat(
@@ -87,20 +88,21 @@ fun LudoBoardCanvas(
         label = "pulse_scale"
     )
 
-    val renderedPawns = computePlacedPawns(match, legalMoves, animatingPawn)
+    val renderedPawns = computePlacedPawns(match, legalMoves, animatingPawn, readOnlyMirror)
 
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .shadow(16.dp, RoundedCornerShape(16.dp))
+            .shadow(if (readOnlyMirror) 8.dp else 16.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
-            .border(4.dp, Color(theme.boardBorder), RoundedCornerShape(16.dp))
+            .border(if (readOnlyMirror) 2.5.dp else 4.dp, Color(theme.boardBorder), RoundedCornerShape(16.dp))
             .background(Color(theme.trackFill))
     ) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(match.turnId, match.phase, legalMoves) {
+                .pointerInput(match.turnId, match.phase, legalMoves, readOnlyMirror) {
+                    if (readOnlyMirror) return@pointerInput
                     detectTapGestures { tapOffset ->
                         if (match.phase != TurnPhase.SELECT) return@detectTapGestures
                         if (match.players[match.currentColor]?.isAi == true) return@detectTapGestures
@@ -108,7 +110,7 @@ fun LudoBoardCanvas(
                         val tapBoardX = tapOffset.x / cellPx
                         val tapBoardY = tapOffset.y / cellPx
 
-                        // Pick closest movable pawn within generous tap radius (0.95 cell)
+                        // Pick closest movable pawn within generous tap radius
                         val hit = renderedPawns
                             .filter { it.movable }
                             .minByOrNull { hypot(it.x - tapBoardX, it.y - tapBoardY) }
@@ -120,6 +122,16 @@ fun LudoBoardCanvas(
         ) {
             val cell = size.width / 15f
             drawLudoBoardGrid(cell, theme)
+
+            // Trail glow under animating pawn
+            if (animatingPawn != null) {
+                val trailCenter = Offset(animatingPawn.point.x * cell, animatingPawn.point.y * cell)
+                drawCircle(
+                    color = Color(animatingPawn.color.lightHex).copy(alpha = 0.45f),
+                    radius = cell * 0.56f,
+                    center = trailCenter
+                )
+            }
 
             // Draw non-movable pawns first, then movable/animating pawns on top
             val sorted = renderedPawns.sortedWith(
@@ -140,12 +152,22 @@ fun LudoBoardCanvas(
 
             if (burst != null) {
                 val c = Offset(burst.point.x * cell, burst.point.y * cell)
+                val ringColor = if (burst.isCapture) Color(0xFFFFD700) else Color(0xFF4ADE80)
                 drawCircle(
-                    color = if (burst.isCapture) Color(0xFFFFD700) else Color(0xFF4ADE80),
-                    radius = cell * 0.72f * pulse,
+                    color = ringColor,
+                    radius = cell * 0.78f * pulse,
                     center = c,
                     style = Stroke(width = cell * 0.14f)
                 )
+                for (i in 0 until 8) {
+                    val angle = i * (PI / 4.0)
+                    val dist = cell * (0.55f + 0.45f * (pulse - 0.9f) * 3f)
+                    drawCircle(
+                        color = ringColor.copy(alpha = 0.85f),
+                        radius = cell * 0.11f,
+                        center = Offset(c.x + (cos(angle) * dist).toFloat(), c.y + (sin(angle) * dist).toFloat())
+                    )
+                }
             }
         }
     }
@@ -404,9 +426,14 @@ private fun DrawScope.drawGlossyPawn(
 private fun computePlacedPawns(
     match: MatchState,
     legalMoves: List<LegalMove>,
-    animatingPawn: AnimatingPawn?
+    animatingPawn: AnimatingPawn?,
+    readOnlyMirror: Boolean
 ): List<RenderedPawn> {
-    val movableIndices = if (match.phase == TurnPhase.SELECT && match.players[match.currentColor]?.isAi == false) {
+    val movableIndices = if (
+        !readOnlyMirror &&
+        match.phase == TurnPhase.SELECT &&
+        match.players[match.currentColor]?.isAi == false
+    ) {
         legalMoves.map { it.tokenIdx }.toSet()
     } else {
         emptySet()

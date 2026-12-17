@@ -1,5 +1,10 @@
 package com.ludoking.remote.pro.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +32,9 @@ import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -37,6 +44,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -52,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ludoking.remote.pro.BuildConfig
 import com.ludoking.remote.pro.engine.BoardGeometry
 import com.ludoking.remote.pro.model.BoardTheme
 import com.ludoking.remote.pro.model.BotDifficulty
@@ -80,15 +90,26 @@ fun HomeScreen(
     onToggleSound: () -> Unit,
     onUpdateSetup: ((MatchSetupConfig) -> MatchSetupConfig) -> Unit,
     onStartMatch: (MatchSetupConfig) -> Unit,
+    onOpenOnlineRoom: () -> Unit,
     onOpenRemote: () -> Unit,
     onToggleLobbyCode: () -> Unit,
     onCopyCode: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onStartApkUpdate: () -> Unit,
+    onDismissUpdate: () -> Unit,
     formatCode: (String) -> String
 ) {
     var showProfileDialog by remember { mutableStateOf(false) }
     var activeSetupMode by remember { mutableStateOf<GameMode?>(null) }
 
     val theme = state.profile.selectedTheme
+    val inf = rememberInfiniteTransition(label = "home_crown")
+    val crownScale by inf.animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.03f,
+        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
+        label = "crown_breathe"
+    )
 
     Box(
         modifier = Modifier
@@ -151,19 +172,36 @@ fun HomeScreen(
                     }
                 }
 
-                IconButton(
-                    onClick = onToggleSound,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xAA091944))
-                        .border(1.5.dp, Color(0x88FACC15), RoundedCornerShape(14.dp))
-                ) {
-                    Icon(
-                        imageVector = if (state.profile.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                        contentDescription = "Sound",
-                        tint = Color(0xFFFDE047)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(
+                        onClick = onCheckUpdate,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xAA091944))
+                            .border(1.5.dp, Color(0x8838BDF8), RoundedCornerShape(14.dp))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = "Check Updates",
+                            tint = Color(0xFF7DD3FC)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onToggleSound,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xAA091944))
+                            .border(1.5.dp, Color(0x88FACC15), RoundedCornerShape(14.dp))
+                    ) {
+                        Icon(
+                            imageVector = if (state.profile.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            contentDescription = "Sound",
+                            tint = Color(0xFFFDE047)
+                        )
+                    }
                 }
             }
 
@@ -171,36 +209,85 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
+                        .scale(crownScale)
                         .clip(RoundedCornerShape(22.dp))
                         .background(
                             Brush.linearGradient(listOf(Color(0xFF1A4AB8), Color(0xFF0A205C)))
                         )
                         .border(2.dp, Color(0xFFFACC15), RoundedCornerShape(22.dp))
-                        .padding(horizontal = 24.dp, vertical = 14.dp),
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("👑", fontSize = 36.sp)
+                        Text("👑", fontSize = 34.sp)
                         Text(
                             "LUDO KING",
-                            fontSize = 28.sp,
+                            fontSize = 27.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 2.sp,
                             color = Color(0xFFFACC15)
                         )
                         Text(
-                            "OFFLINE EDITION • NO ADS",
+                            "v${BuildConfig.VERSION_NAME} • OFFLINE & ONLINE • NO ADS",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.8.sp,
+                            letterSpacing = 1.4.sp,
                             color = Color(0xFFBFDBFE)
                         )
                     }
+                }
+            }
+
+            // Online Friends Room Hero Tile ("Online wala")
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp)
+                    .shadow(10.dp, RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF7C3AED), Color(0xFF2563EB))))
+                    .border(2.dp, Color(0xFFFACC15), RoundedCornerShape(18.dp))
+                    .clickable { onOpenOnlineRoom() }
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0x33FFFFFF)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Public, contentDescription = "Online", tint = Color(0xFFFDE047), modifier = Modifier.size(24.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                "PLAY ONLINE WITH FRIENDS",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                            Text(
+                                "Room Code banakar 2–4 doston ke saath khelein",
+                                color = Color(0xFFE0E7FF),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Text("→", color = Color(0xFFFACC15), fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
             }
 
@@ -422,6 +509,49 @@ fun HomeScreen(
             onPlay = { finalCfg ->
                 activeSetupMode = null
                 onStartMatch(finalCfg)
+            }
+        )
+    }
+
+    val updateInfo = state.updateState.info
+    if (updateInfo != null && updateInfo.hasUpdate) {
+        AlertDialog(
+            onDismissRequest = { if (!state.updateState.downloading) onDismissUpdate() },
+            containerColor = Color(0xFF0E245C),
+            titleContentColor = Color(0xFFFACC15),
+            title = { Text("New Update ${updateInfo.versionTag}", fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        updateInfo.notes.ifEmpty { "Naya version available hai! Sabhi naye features aur improvements ke liye update karein." },
+                        color = Color.White,
+                        fontSize = 13.sp
+                    )
+                    if (state.updateState.downloading) {
+                        LinearProgressIndicator(
+                            progress = { state.updateState.progress / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFFACC15)
+                        )
+                        Text(state.updateState.statusText, color = Color(0xFF7DD3FC), fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = onStartApkUpdate,
+                    enabled = !state.updateState.downloading,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF1E1B08))
+                ) {
+                    Text(if (state.updateState.downloading) "Downloading..." else "Update Now", fontWeight = FontWeight.Black)
+                }
+            },
+            dismissButton = {
+                if (!state.updateState.downloading) {
+                    TextButton(onClick = onDismissUpdate) {
+                        Text("Later", color = Color.White)
+                    }
+                }
             }
         )
     }

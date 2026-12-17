@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ludoking.remote.pro.ui.GameScreen
 import com.ludoking.remote.pro.ui.HomeScreen
+import com.ludoking.remote.pro.ui.OnlineRoomScreen
 import com.ludoking.remote.pro.ui.RemoteScreen
 import com.ludoking.remote.pro.viewmodel.AppRoute
 import com.ludoking.remote.pro.viewmodel.LudoViewModel
@@ -58,9 +59,13 @@ class MainActivity : ComponentActivity() {
                             onToggleSound = vm::toggleSound,
                             onUpdateSetup = vm::updateSetup,
                             onStartMatch = vm::startMatch,
+                            onOpenOnlineRoom = vm::openOnlineRoomScreen,
                             onOpenRemote = vm::openRemoteMode,
                             onToggleLobbyCode = vm::toggleLobbyCodeVisibility,
-                            onCopyCode = vm::copyHostCode,
+                            onCopyCode = { vm.copyCode(state.hostPairingCode) },
+                            onCheckUpdate = { vm.checkForUpdates(manual = true) },
+                            onStartApkUpdate = { vm.startApkUpdate(this@MainActivity) },
+                            onDismissUpdate = vm::dismissUpdateDialog,
                             formatCode = vm::formatCode
                         )
 
@@ -73,7 +78,7 @@ class MainActivity : ComponentActivity() {
                             onCloseSettings = vm::closeSettingsDialog,
                             onOpenPairing = vm::openPairingDialog,
                             onClosePairing = vm::closePairingDialog,
-                            onCopyCode = vm::copyHostCode,
+                            onCopyCode = { vm.copyCode(state.hostPairingCode) },
                             onRotateCode = vm::rotateHostCode,
                             onRestartMatch = vm::restartMatch,
                             onExitHome = vm::exitMatchToHome,
@@ -82,13 +87,26 @@ class MainActivity : ComponentActivity() {
 
                         AppRoute.REMOTE -> RemoteScreen(
                             state = state.remoteUi,
+                            theme = state.profile.selectedTheme,
                             onBack = vm::closeRemoteMode,
                             onCodeChanged = vm::updateRemoteCodeInput,
                             onConnect = vm::connectRemote,
                             onDisconnect = { vm.disconnectRemote(resetInput = false) },
                             onToggleColorFilter = vm::toggleRemoteColorFilter,
                             onClearColorFilter = vm::clearRemoteColorFilter,
+                            onToggleMapExpanded = vm::toggleRemoteMapExpanded,
                             onSendDice = vm::sendRemoteDiceNumber,
+                            formatCode = vm::formatCode
+                        )
+
+                        AppRoute.ONLINE_ROOM -> OnlineRoomScreen(
+                            state = state.onlineUi,
+                            onBack = vm::closeOnlineRoomScreen,
+                            onUpdateUi = vm::updateOnlineUi,
+                            onCreateRoom = vm::createOnlineRoom,
+                            onJoinRoom = vm::joinOnlineRoom,
+                            onStartMatch = vm::startOnlineMatch,
+                            onCopyCode = vm::copyCode,
                             formatCode = vm::formatCode
                         )
                     }

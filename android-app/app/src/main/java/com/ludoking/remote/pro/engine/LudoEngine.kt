@@ -40,7 +40,8 @@ object LudoEngine {
         humanColor: PlayerColor = PlayerColor.BLUE,
         customNames: Map<PlayerColor, String> = emptyMap(),
         threeSixesRule: Boolean = true,
-        quickWithBots: Boolean = false
+        quickWithBots: Boolean = false,
+        quickRules: Boolean = false
     ): MatchState {
         val count = if (playerCount in 2..4) playerCount else 4
         val orderedColors = if (!activeColors.isNullOrEmpty() && activeColors.size >= 2) {
@@ -50,6 +51,7 @@ object LudoEngine {
         }
         val actualHuman = if (orderedColors.contains(humanColor)) humanColor else orderedColors.first()
         val useAi = mode == GameMode.VS_COMPUTER || (mode == GameMode.QUICK_LUDO && quickWithBots)
+        val isQuick = mode == GameMode.QUICK_LUDO || quickRules
 
         val seats = mutableMapOf<PlayerColor, PlayerSeat>()
         val tokenMap = mutableMapOf<PlayerColor, List<Int>>()
@@ -73,12 +75,12 @@ object LudoEngine {
             // In Quick Ludo, 1 pawn starts unlocked on start cell (progress = 0) for instant action!
             tokenMap[color] = when {
                 !active -> emptyList()
-                mode == GameMode.QUICK_LUDO -> listOf(0, -1, -1, -1)
+                isQuick -> listOf(0, -1, -1, -1)
                 else -> listOf(-1, -1, -1, -1)
             }
         }
 
-        val quickTarget = if (mode == GameMode.QUICK_LUDO) 1 else 4
+        val quickTarget = if (isQuick) 1 else 4
 
         return MatchState(
             matchId = "m_${System.currentTimeMillis().toString(36)}",

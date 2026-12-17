@@ -1,5 +1,6 @@
 package com.ludoking.remote.pro.viewmodel
 
+import android.app.Activity
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -17,13 +18,19 @@ import com.ludoking.remote.pro.model.GameMode
 import com.ludoking.remote.pro.model.LegalMove
 import com.ludoking.remote.pro.model.MatchState
 import com.ludoking.remote.pro.model.MoveKind
+import com.ludoking.remote.pro.model.OnlineMember
+import com.ludoking.remote.pro.model.OnlineRoomUiState
 import com.ludoking.remote.pro.model.PlayerColor
 import com.ludoking.remote.pro.model.PlayerProfile
 import com.ludoking.remote.pro.model.RemoteSyncState
 import com.ludoking.remote.pro.model.TurnPhase
+import com.ludoking.remote.pro.network.AppUpdateInfo
 import com.ludoking.remote.pro.network.HybridRelayClient
+import com.ludoking.remote.pro.network.MatchJsonCodec
+import com.ludoking.remote.pro.network.RelayChannelConfig
 import com.ludoking.remote.pro.network.RelayRole
 import com.ludoking.remote.pro.network.RelayStatus
+import com.ludoking.remote.pro.network.UpdateManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +38,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.sin
@@ -39,7 +45,8 @@ import kotlin.math.sin
 enum class AppRoute {
     HOME,
     GAME,
-    REMOTE
+    REMOTE,
+    ONLINE_ROOM
 }
 
 data class MatchSetupConfig(
@@ -81,7 +88,16 @@ data class RemoteUiState(
     val syncState: RemoteSyncState = RemoteSyncState(),
     val filterColor: PlayerColor? = null,
     val queuedTurnId: Int? = null,
-    val queuedValue: Int? = null
+    val queuedValue: Int? = null,
+    val mapExpanded: Boolean = false
+)
+
+data class UpdateDialogState(
+    val info: AppUpdateInfo? = null,
+    val checking: Boolean = false,
+    val downloading: Boolean = false,
+    val progress: Int = 0,
+    val statusText: String = ""
 )
 
 data class AppUiState(
@@ -101,6 +117,8 @@ data class AppUiState(
     val showSettingsDialog: Boolean = false,
     val showPairingDialog: Boolean = false,
     val remoteUi: RemoteUiState = RemoteUiState(),
+    val onlineUi: OnlineRoomUiState = OnlineRoomUiState(),
+    val updateState: UpdateDialogState = UpdateDialogState(),
     val toastMessage: String? = null
 )
 
@@ -120,10 +138,12 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     private var hostRelay: HybridRelayClient? = null
     private var remoteRelay: HybridRelayClient? = null
+    private var onlineRelay: HybridRelayClient? = null
     private var remotePeerSeenAt: Long = 0L
 
     private var turnJob: Job? = null
     private var remoteConnectJob: Job? = null
+    private var onlineConnectJob: Job? = null
     private var toastJob: Job? = null
 
     init {
@@ -133,6 +153,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         updateSetupHumanName(prof.name)
         startHostRelay(_ui.value.hostPairingCode)
         startHeartbeatLoop()
+        checkForUpdates(manual = false)
     }
 
     private fun updateSetupHumanName(name: String) {
@@ -159,6 +180,77 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ================= IN-APP AUTO-UPDATER =================
+
+    fun checkForUpdates(manual: Boolean) {
+        if (manual) {
+            _ui.update { it.copy(updateState = it.updateState.copy(checking = true)) }
+        }
+        UpdateManager.checkLatestRelease { info ->
+            viewModelScope.launch {
+                _ui.update { cur ->
+                    cur.copy(
+                        updateState = cur.updateState.copy(
+                            checking = false,
+                            info = if (info.hasUpdate) info else null
+                        )
+                    )
+                }
+                if (manual && !info.hasUpdate) {
+                    showToast(info.message)
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _ui.update {
+            it.copy(updateState = UpdateDialogState())
+        }
+    }
+
+    fun startApkUpdate(activity: Activity) {
+        val info = _ui.value.updateState.info ?: return
+        _ui.update {
+            it.copy(
+                updateState = it.updateState.copy(
+                    downloading = true,
+                    progress = 0,
+                    statusText = "Starting download..."
+                )
+            )
+        }
+        UpdateManager.downloadAndInstallApk(
+            activity = activity,
+            apkUrl = info.downloadUrl,
+            versionTag = info.versionTag,
+            onProgress = { pct, msg ->
+                _ui.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            downloading = pct < 100,
+                            progress = pct,
+                            statusText = msg
+                        )
+                    )
+                }
+            },
+            onError = { err ->
+                viewModelScope.launch {
+                    _ui.update {
+                        it.copy(
+                            updateState = it.updateState.copy(
+                                downloading = false,
+                                statusText = err
+                            )
+                        )
+                    }
+                    showToast(err)
+                }
+            }
+        )
+    }
+
     // ================= PROFILE & SETTINGS =================
 
     fun updateProfile(name: String, avatarIndex: Int) {
@@ -183,13 +275,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(profile = next) }
     }
 
-    fun toggleHaptic() {
-        val next = _ui.value.profile.copy(hapticEnabled = !_ui.value.profile.hapticEnabled)
-        sound.hapticEnabled = next.hapticEnabled
-        store.saveProfile(next)
-        _ui.update { it.copy(profile = next) }
-    }
-
     fun toggleLobbyCodeVisibility() {
         _ui.update { it.copy(showLobbyCode = !it.showLobbyCode) }
     }
@@ -210,10 +295,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(showPairingDialog = false) }
     }
 
-    fun copyHostCode() {
-        val code = _ui.value.hostPairingCode
+    fun copyCode(code: String) {
         val cm = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText("Pairing Code", code))
+        cm?.setPrimaryClip(ClipData.newPlainText("Code", code))
         showToast("Code copied: ${formatCode(code)}")
     }
 
@@ -236,12 +320,12 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         toastJob?.cancel()
         _ui.update { it.copy(toastMessage = msg) }
         toastJob = viewModelScope.launch {
-            delay(2300)
+            delay(2500)
             _ui.update { it.copy(toastMessage = null) }
         }
     }
 
-    // ================= SETUP & GAME FLOW =================
+    // ================= SETUP & OFFLINE/ONLINE GAME FLOW =================
 
     fun updateSetup(transform: (MatchSetupConfig) -> MatchSetupConfig) {
         _ui.update { cur ->
@@ -254,6 +338,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startMatch(setupOverride: MatchSetupConfig? = null) {
         turnJob?.cancel()
+        leaveOnlineRoom()
         val cfg = setupOverride ?: _ui.value.setup
         val activeColors = BoardGeometry.defaultActiveColors(cfg.playerCount)
         val match = LudoEngine.createMatch(
@@ -285,11 +370,21 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun restartMatch() {
+        val cur = _ui.value.match
+        if (cur?.mode == GameMode.ONLINE_ROOM) {
+            if (_ui.value.onlineUi.isHost) {
+                startOnlineMatch()
+            } else {
+                showToast("Sirf Room Host match restart kar sakta hai.")
+            }
+            return
+        }
         startMatch(_ui.value.setup)
     }
 
     fun exitMatchToHome() {
         turnJob?.cancel()
+        leaveOnlineRoom()
         _ui.update {
             it.copy(
                 route = AppRoute.HOME,
@@ -310,6 +405,22 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         if (m.phase != TurnPhase.ROLL) return
         if (m.currentColor != color) return
         if (m.players[color]?.isAi == true) return
+
+        if (m.mode == GameMode.ONLINE_ROOM) {
+            val online = _ui.value.onlineUi
+            if (color != online.myColor) return
+            if (!online.isHost) {
+                sound.playDiceRoll()
+                sound.haptic(15)
+                onlineRelay?.send(
+                    JSONObject()
+                        .put("type", "ONLINE_ROLL")
+                        .put("turnId", m.turnId)
+                        .put("color", color.name.lowercase())
+                )
+                return
+            }
+        }
         executeRoll(color)
     }
 
@@ -321,15 +432,18 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         turnJob = viewModelScope.launch {
             _ui.update {
                 it.copy(
-                    match = it.match?.copy(phase = TurnPhase.ROLLING, statusMessage = "${current.players[color]?.name} rolling..."),
+                    match = it.match?.copy(
+                        phase = TurnPhase.ROLLING,
+                        statusMessage = "${current.players[color]?.name} rolling..."
+                    ),
                     legalMoves = emptyList()
                 )
             }
             broadcastHostState()
+            broadcastOnlineMatchState()
             sound.playDiceRoll()
             sound.haptic(15)
 
-            // Smooth 520ms dice tumble animation
             repeat(6) { idx ->
                 _ui.update { it.copy(rollingFace = 1 + ((idx * 2 + (0..4).random()) % 6)) }
                 delay(85)
@@ -347,6 +461,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             broadcastHostState()
+            broadcastOnlineMatchState()
 
             if (outcome.threeSixesForfeit || outcome.legalMoves.isEmpty()) {
                 delay(480)
@@ -362,6 +477,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     animateAndCommitMove(color, aiPick)
                 }
             } else if (LudoEngine.hasSingleDistinctMove(outcome.legalMoves)) {
+                // Auto-move when only one distinct move exists
                 delay(280)
                 animateAndCommitMove(color, outcome.legalMoves.first())
             }
@@ -373,6 +489,22 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         if (m.phase != TurnPhase.SELECT) return
         if (m.currentColor != color || m.players[color]?.isAi == true) return
         val move = _ui.value.legalMoves.firstOrNull { it.tokenIdx == tokenIdx } ?: return
+
+        if (m.mode == GameMode.ONLINE_ROOM) {
+            val online = _ui.value.onlineUi
+            if (color != online.myColor) return
+            if (!online.isHost) {
+                onlineRelay?.send(
+                    JSONObject()
+                        .put("type", "ONLINE_MOVE")
+                        .put("turnId", m.turnId)
+                        .put("color", color.name.lowercase())
+                        .put("tokenIdx", tokenIdx)
+                )
+                return
+            }
+        }
+
         turnJob?.cancel()
         turnJob = viewModelScope.launch {
             animateAndCommitMove(color, move)
@@ -388,6 +520,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         broadcastHostState()
+        broadcastOnlineMatchState()
 
         if (move.kind == MoveKind.UNLOCK) {
             sound.playUnlock()
@@ -438,6 +571,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         broadcastHostState()
+        broadcastOnlineMatchState()
 
         if (burst != null) {
             viewModelScope.launch {
@@ -506,7 +640,11 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private fun recordMatchFinished(finished: MatchState) {
         val cur = _ui.value.profile
         val winner = finished.winners.firstOrNull()
-        val humanWon = winner != null && finished.players[winner]?.isAi == false
+        val humanWon = if (finished.mode == GameMode.ONLINE_ROOM) {
+            winner == _ui.value.onlineUi.myColor
+        } else {
+            winner != null && finished.players[winner]?.isAi == false
+        }
         val next = cur.copy(
             gamesPlayed = cur.gamesPlayed + 1,
             wins = cur.wins + (if (humanWon) 1 else 0),
@@ -516,7 +654,311 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(profile = next) }
     }
 
-    // ================= HOST RELAY (PHONE 1) =================
+    // ================= ONLINE MULTIPLAYER ROOM MODE =================
+
+    fun openOnlineRoomScreen() {
+        val profName = _ui.value.profile.name
+        _ui.update {
+            it.copy(
+                route = AppRoute.ONLINE_ROOM,
+                onlineUi = OnlineRoomUiState(playerName = profName)
+            )
+        }
+    }
+
+    fun closeOnlineRoomScreen() {
+        leaveOnlineRoom()
+        _ui.update { it.copy(route = AppRoute.HOME) }
+    }
+
+    fun updateOnlineUi(transform: (OnlineRoomUiState) -> OnlineRoomUiState) {
+        _ui.update { it.copy(onlineUi = transform(it.onlineUi)) }
+    }
+
+    fun createOnlineRoom() {
+        leaveOnlineRoom()
+        val code = store.generatePairingCode()
+        val myName = _ui.value.onlineUi.playerName.trim().ifEmpty { _ui.value.profile.name }
+        val targetCount = _ui.value.onlineUi.targetPlayerCount
+        val quick = _ui.value.onlineUi.quickMode
+        val firstColor = BoardGeometry.defaultActiveColors(targetCount).first()
+
+        val relay = HybridRelayClient(
+            context = getApplication(),
+            role = RelayRole.HOST,
+            pairingCode = code,
+            channelConfig = RelayChannelConfig.ONLINE_ROOM,
+            onMessage = { msg, _ -> handleOnlineHostMessage(msg) },
+            onStatusChange = {}
+        )
+        onlineRelay = relay
+
+        val hostMember = OnlineMember(
+            peerId = relay.selfId,
+            name = myName,
+            color = firstColor,
+            isHost = true
+        )
+
+        _ui.update {
+            it.copy(
+                onlineUi = it.onlineUi.copy(
+                    isHost = true,
+                    roomCode = code,
+                    inRoom = true,
+                    connecting = false,
+                    myColor = firstColor,
+                    members = listOf(hostMember),
+                    statusMessage = "Room ready! Doston ko code $code share karein.",
+                    errorMsg = ""
+                )
+            )
+        }
+        relay.send(MatchJsonCodec.encodeOnlineLobby(code, targetCount, quick, listOf(hostMember)))
+    }
+
+    fun joinOnlineRoom() {
+        val raw = _ui.value.onlineUi.joinCodeInput.filter { it.isDigit() }.take(6)
+        if (raw.length != 6) {
+            updateOnlineUi { it.copy(errorMsg = "6 digits ka sahi Room Code daalein.") }
+            return
+        }
+        leaveOnlineRoom()
+        val myName = _ui.value.onlineUi.playerName.trim().ifEmpty { _ui.value.profile.name }
+
+        _ui.update {
+            it.copy(
+                onlineUi = it.onlineUi.copy(
+                    isHost = false,
+                    roomCode = raw,
+                    connecting = true,
+                    inRoom = false,
+                    errorMsg = "",
+                    statusMessage = "Room $raw me connect ho raha hai..."
+                )
+            )
+        }
+
+        val relay = HybridRelayClient(
+            context = getApplication(),
+            role = RelayRole.REMOTE,
+            pairingCode = raw,
+            channelConfig = RelayChannelConfig.ONLINE_ROOM,
+            onMessage = { msg, _ -> handleOnlineGuestMessage(msg) },
+            onStatusChange = { status ->
+                if (status.online && !_ui.value.onlineUi.inRoom) {
+                    sendOnlineJoinPacket(myName)
+                }
+            }
+        )
+        onlineRelay = relay
+
+        onlineConnectJob = viewModelScope.launch {
+            repeat(9) {
+                if (_ui.value.onlineUi.inRoom) return@launch
+                sendOnlineJoinPacket(myName)
+                delay(1100)
+            }
+            if (!_ui.value.onlineUi.inRoom) {
+                leaveOnlineRoom()
+                updateOnlineUi {
+                    it.copy(
+                        connecting = false,
+                        errorMsg = "Room nahi mila! Check karein ki Host ne yahi Room Code banaya hai."
+                    )
+                }
+            }
+        }
+    }
+
+    private fun sendOnlineJoinPacket(name: String) {
+        onlineRelay?.send(
+            JSONObject()
+                .put("type", "ONLINE_JOIN")
+                .put("name", name)
+        )
+    }
+
+    private fun handleOnlineHostMessage(msg: JSONObject) {
+        val type = msg.optString("type")
+        val senderId = msg.optString("senderId", "")
+        if (senderId.isEmpty()) return
+
+        if (type == "ONLINE_JOIN") {
+            val oui = _ui.value.onlineUi
+            if (!oui.inRoom || !oui.isHost) return
+            val existing = oui.members.firstOrNull { it.peerId == senderId }
+            if (existing != null) {
+                onlineRelay?.send(
+                    MatchJsonCodec.encodeOnlineLobby(oui.roomCode, oui.targetPlayerCount, oui.quickMode, oui.members)
+                )
+                _ui.value.match?.let { m ->
+                    if (m.mode == GameMode.ONLINE_ROOM) {
+                        onlineRelay?.send(MatchJsonCodec.encodeOnlineMatch(m))
+                    }
+                }
+                return
+            }
+
+            val allowedColors = BoardGeometry.defaultActiveColors(oui.targetPlayerCount)
+            val taken = oui.members.map { it.color }.toSet()
+            val freeColor = allowedColors.firstOrNull { !taken.contains(it) } ?: return
+            val guestName = msg.optString("name", "Friend").trim().ifEmpty { "Friend" }.take(14)
+
+            val updatedMembers = oui.members + OnlineMember(
+                peerId = senderId,
+                name = guestName,
+                color = freeColor,
+                isHost = false
+            )
+            _ui.update {
+                it.copy(
+                    onlineUi = it.onlineUi.copy(
+                        members = updatedMembers,
+                        statusMessage = "$guestName (${freeColor.title}) joined!"
+                    )
+                )
+            }
+            onlineRelay?.send(
+                MatchJsonCodec.encodeOnlineLobby(oui.roomCode, oui.targetPlayerCount, oui.quickMode, updatedMembers)
+            )
+            return
+        }
+
+        val m = _ui.value.match ?: return
+        if (m.mode != GameMode.ONLINE_ROOM) return
+
+        if (type == "ONLINE_ROLL") {
+            val turnId = msg.optInt("turnId", -1)
+            val color = PlayerColor.fromKey(msg.optString("color")) ?: return
+            if (m.turnId == turnId && m.phase == TurnPhase.ROLL && m.currentColor == color) {
+                executeRoll(color)
+            }
+        } else if (type == "ONLINE_MOVE") {
+            val turnId = msg.optInt("turnId", -1)
+            val color = PlayerColor.fromKey(msg.optString("color")) ?: return
+            val tokenIdx = msg.optInt("tokenIdx", -1)
+            if (m.turnId == turnId && m.phase == TurnPhase.SELECT && m.currentColor == color) {
+                val move = LudoEngine.getLegalMoves(m, color, m.diceValue ?: 0)
+                    .firstOrNull { it.tokenIdx == tokenIdx } ?: return
+                turnJob?.cancel()
+                turnJob = viewModelScope.launch {
+                    animateAndCommitMove(color, move)
+                }
+            }
+        }
+    }
+
+    private fun handleOnlineGuestMessage(msg: JSONObject) {
+        val type = msg.optString("type")
+        if (type == "ONLINE_LOBBY") {
+            val members = MatchJsonCodec.decodeOnlineLobbyMembers(msg)
+            val selfId = onlineRelay?.selfId.orEmpty()
+            val mine = members.firstOrNull { it.peerId == selfId }
+            _ui.update { cur ->
+                cur.copy(
+                    onlineUi = cur.onlineUi.copy(
+                        connecting = false,
+                        inRoom = mine != null || members.isNotEmpty(),
+                        myColor = mine?.color ?: cur.onlineUi.myColor,
+                        targetPlayerCount = msg.optInt("targetCount", cur.onlineUi.targetPlayerCount),
+                        quickMode = msg.optBoolean("quickMode", cur.onlineUi.quickMode),
+                        members = members,
+                        statusMessage = "Connected to room ${cur.onlineUi.roomCode} • Host ke start karne ka wait karein",
+                        errorMsg = ""
+                    )
+                )
+            }
+            return
+        }
+
+        if (type == "ONLINE_MATCH_STATE") {
+            val myColor = _ui.value.onlineUi.myColor
+            val decoded = MatchJsonCodec.decodeOnlineMatch(msg, myColor) ?: return
+            val prev = _ui.value.match
+            val isMySelectTurn = decoded.phase == TurnPhase.SELECT && decoded.currentColor == myColor
+            val legal = if (isMySelectTurn && decoded.diceValue != null) {
+                LudoEngine.getLegalMoves(decoded, myColor, decoded.diceValue)
+            } else {
+                emptyList()
+            }
+
+            // Play subtle local feedback on Guest for state transitions
+            if (prev != null) {
+                if (prev.phase != TurnPhase.ROLLING && decoded.phase == TurnPhase.ROLLING) {
+                    sound.playDiceRoll()
+                } else if (decoded.lastReachedHome && !prev.lastReachedHome) {
+                    sound.playHome()
+                } else if (decoded.phase == TurnPhase.FINISHED && prev.phase != TurnPhase.FINISHED) {
+                    sound.playVictory()
+                    recordMatchFinished(decoded)
+                }
+            }
+
+            _ui.update { cur ->
+                cur.copy(
+                    route = AppRoute.GAME,
+                    match = decoded,
+                    legalMoves = legal,
+                    rollingFace = if (decoded.phase == TurnPhase.ROLLING) (1..6).random() else null,
+                    onlineUi = cur.onlineUi.copy(connecting = false, inRoom = true)
+                )
+            }
+        }
+    }
+
+    fun startOnlineMatch() {
+        val oui = _ui.value.onlineUi
+        if (!oui.isHost || oui.members.size < 2) {
+            showToast("Kam se kam 2 players room me join hone chahiye.")
+            return
+        }
+
+        val activeColors = oui.members.map { it.color }
+        val namesMap = oui.members.associate { it.color to it.name }
+
+        val match = LudoEngine.createMatch(
+            playerCount = activeColors.size,
+            mode = GameMode.ONLINE_ROOM,
+            activeColors = activeColors,
+            humanColor = oui.myColor,
+            customNames = namesMap,
+            threeSixesRule = _ui.value.setup.threeSixesRule,
+            quickRules = oui.quickMode
+        )
+
+        _ui.update {
+            it.copy(
+                route = AppRoute.GAME,
+                match = match,
+                legalMoves = emptyList(),
+                rollingFace = null,
+                animatingPawn = null,
+                burst = null
+            )
+        }
+        broadcastOnlineMatchState()
+        broadcastHostState()
+    }
+
+    private fun broadcastOnlineMatchState() {
+        val m = _ui.value.match ?: return
+        if (m.mode != GameMode.ONLINE_ROOM || !_ui.value.onlineUi.isHost) return
+        onlineRelay?.send(MatchJsonCodec.encodeOnlineMatch(m))
+    }
+
+    fun leaveOnlineRoom() {
+        onlineConnectJob?.cancel()
+        onlineRelay?.close()
+        onlineRelay = null
+        _ui.update { cur ->
+            cur.copy(
+                onlineUi = OnlineRoomUiState(playerName = cur.profile.name)
+            )
+        }
+    }
+
+    // ================= HOST REMOTE RELAY (PHONE 1) =================
 
     private fun startHostRelay(code: String) {
         hostRelay?.close()
@@ -524,6 +966,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             context = getApplication(),
             role = RelayRole.HOST,
             pairingCode = code,
+            channelConfig = RelayChannelConfig.REMOTE_CONTROL,
             onMessage = { msg, transport -> handleHostMessage(msg, transport) },
             onStatusChange = { status ->
                 _ui.update { it.copy(hostRelayStatus = status) }
@@ -561,27 +1004,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun broadcastHostState() {
         val relay = hostRelay ?: return
-        val m = _ui.value.match
-        val obj = JSONObject()
-        obj.put("type", "SYNC_STATE")
-        if (m == null) {
-            obj.put("inMatch", false)
-        } else {
-            obj.put("inMatch", true)
-            obj.put("matchId", m.matchId)
-            obj.put("mode", m.mode.title)
-            obj.put("playerCount", m.playerCount)
-            obj.put("activeColors", JSONArray(m.activeColors.map { it.name.lowercase() }))
-            obj.put("currentColor", m.currentColor.name.lowercase())
-            obj.put("phase", m.phase.name)
-            obj.put("turnId", m.turnId)
-            if (m.riggedDice != null) {
-                obj.put("riggedValue", m.riggedDice)
-            } else {
-                obj.put("riggedValue", JSONObject.NULL)
-            }
-        }
-        relay.send(obj)
+        relay.send(MatchJsonCodec.encodeRemoteSync(_ui.value.match))
     }
 
     // ================= REMOTE CONTROLLER (PHONE 2) =================
@@ -599,6 +1022,12 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         val digits = raw.filter { it.isDigit() }.take(6)
         _ui.update {
             it.copy(remoteUi = it.remoteUi.copy(inputCode = digits, errorMsg = ""))
+        }
+    }
+
+    fun toggleRemoteMapExpanded() {
+        _ui.update {
+            it.copy(remoteUi = it.remoteUi.copy(mapExpanded = !it.remoteUi.mapExpanded))
         }
     }
 
@@ -627,11 +1056,12 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             context = getApplication(),
             role = RelayRole.REMOTE,
             pairingCode = clean,
+            channelConfig = RelayChannelConfig.REMOTE_CONTROL,
             onMessage = { msg, _ -> handleRemoteMessage(clean, msg) },
             onStatusChange = { status ->
                 _ui.update { it.copy(remoteUi = it.remoteUi.copy(relayStatus = status)) }
                 if (status.online && !_ui.value.remoteUi.connected) {
-                    remoteRelay?.send(JSONObject().put("type", "HELLO").put("_code", clean))
+                    remoteRelay?.send(JSONObject().put("type", "HELLO"))
                 }
             }
         )
@@ -639,7 +1069,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         remoteConnectJob = viewModelScope.launch {
             repeat(9) {
                 if (_ui.value.remoteUi.connected) return@launch
-                remoteRelay?.send(JSONObject().put("type", "HELLO").put("_code", clean))
+                remoteRelay?.send(JSONObject().put("type", "HELLO"))
                 delay(1100)
             }
             if (!_ui.value.remoteUi.connected) {
@@ -648,7 +1078,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         remoteUi = it.remoteUi.copy(
                             connecting = false,
-                            errorMsg = "Host nahi mila! Check karein ki Phone 1 par yahi 6-digit code active hai (same Wi-Fi/Hotspot ya Internet on rakhein)."
+                            errorMsg = "Host nahi mila! Check karein ki Phone 1 par yahi 6-digit code active hai."
                         )
                     )
                 }
@@ -658,38 +1088,13 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun handleRemoteMessage(code: String, msg: JSONObject) {
         if (msg.optString("type") != "SYNC_STATE") return
-        val inMatch = msg.optBoolean("inMatch", false)
-        val activeArr = msg.optJSONArray("activeColors")
-        val activeColors = mutableListOf<PlayerColor>()
-        if (activeArr != null) {
-            for (i in 0 until activeArr.length()) {
-                PlayerColor.fromKey(activeArr.optString(i))?.let { activeColors.add(it) }
-            }
-        }
-        val currentColor = PlayerColor.fromKey(msg.optString("currentColor")) ?: PlayerColor.BLUE
-        val phase = TurnPhase.entries.firstOrNull {
-            it.name.equals(msg.optString("phase"), ignoreCase = true)
-        } ?: TurnPhase.ROLL
-        val turnId = msg.optInt("turnId", 0)
-        val rigged = if (msg.isNull("riggedValue")) null else msg.optInt("riggedValue", -1).takeIf { it in 1..6 }
-
-        val sync = RemoteSyncState(
-            inMatch = inMatch,
-            matchId = msg.optString("matchId", ""),
-            modeLabel = msg.optString("mode", ""),
-            playerCount = msg.optInt("playerCount", activeColors.size),
-            activeColors = activeColors,
-            currentColor = currentColor,
-            phase = phase,
-            turnId = turnId,
-            riggedValue = rigged
-        )
-
+        val sync = MatchJsonCodec.decodeRemoteSync(msg)
         store.saveLastRemoteCode(code)
+
         _ui.update { cur ->
             val prevTurn = cur.remoteUi.syncState.turnId
-            val sameTurn = prevTurn == turnId
-            val nextFilter = if (cur.remoteUi.filterColor != null && !activeColors.contains(cur.remoteUi.filterColor)) {
+            val sameTurn = prevTurn == sync.turnId
+            val nextFilter = if (cur.remoteUi.filterColor != null && !sync.activeColors.contains(cur.remoteUi.filterColor)) {
                 null
             } else {
                 cur.remoteUi.filterColor
@@ -702,8 +1107,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     errorMsg = "",
                     syncState = sync,
                     filterColor = nextFilter,
-                    queuedTurnId = if (rigged != null) turnId else if (sameTurn) cur.remoteUi.queuedTurnId else null,
-                    queuedValue = rigged ?: if (sameTurn) cur.remoteUi.queuedValue else null
+                    queuedTurnId = if (sync.riggedValue != null) sync.turnId else if (sameTurn) cur.remoteUi.queuedTurnId else null,
+                    queuedValue = sync.riggedValue ?: if (sameTurn) cur.remoteUi.queuedValue else null
                 )
             )
         }
@@ -749,7 +1154,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         remoteRelay?.send(
             JSONObject()
                 .put("type", "SET_DICE")
-                .put("_code", rui.inputCode)
                 .put("turnId", hs.turnId)
                 .put("color", hs.currentColor.name.lowercase())
                 .put("value", value)
@@ -793,6 +1197,10 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 closeRemoteMode()
                 true
             }
+            AppRoute.ONLINE_ROOM -> {
+                closeOnlineRoomScreen()
+                true
+            }
             AppRoute.HOME -> false
         }
     }
@@ -806,6 +1214,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         hostRelay?.close()
         remoteRelay?.close()
+        onlineRelay?.close()
         sound.release()
     }
 }

@@ -22,7 +22,8 @@ enum class PlayerColor(
 enum class GameMode(val title: String, val subtitle: String) {
     PASS_AND_PLAY("Pass & Play", "2–4 Friends Offline"),
     VS_COMPUTER("Vs Computer", "Play Smart AI Bots"),
-    QUICK_LUDO("Quick Ludo", "Fast 1-Pawn Win")
+    QUICK_LUDO("Quick Ludo", "Fast 1-Pawn Win"),
+    ONLINE_ROOM("Online Room", "Friends via Room Code")
 }
 
 enum class BotDifficulty(val title: String) {
@@ -120,7 +121,7 @@ data class MatchState(
     val activeColors: List<PlayerColor>,
     val humanColor: PlayerColor,
     val threeSixesRule: Boolean,
-    val quickWinTargetCount: Int, // 4 for classic, 1 for Quick Ludo
+    val quickWinTargetCount: Int,
     val players: Map<PlayerColor, PlayerSeat>,
     val tokens: Map<PlayerColor, List<Int>>,
     val currentIdx: Int,
@@ -158,5 +159,31 @@ data class RemoteSyncState(
     val currentColor: PlayerColor = PlayerColor.BLUE,
     val phase: TurnPhase = TurnPhase.ROLL,
     val turnId: Int = 0,
-    val riggedValue: Int? = null
+    val riggedValue: Int? = null,
+    val diceValue: Int? = null,
+    val statusMessage: String = "",
+    val tokens: Map<PlayerColor, List<Int>> = emptyMap(),
+    val playerNames: Map<PlayerColor, String> = emptyMap()
+)
+
+data class OnlineMember(
+    val peerId: String,
+    val name: String,
+    val color: PlayerColor,
+    val isHost: Boolean
+)
+
+data class OnlineRoomUiState(
+    val isHost: Boolean = true,
+    val roomCode: String = "",
+    val joinCodeInput: String = "",
+    val playerName: String = "Player",
+    val targetPlayerCount: Int = 2,
+    val quickMode: Boolean = false,
+    val connecting: Boolean = false,
+    val inRoom: Boolean = false,
+    val myColor: PlayerColor = PlayerColor.BLUE,
+    val members: List<OnlineMember> = emptyList(),
+    val statusMessage: String = "",
+    val errorMsg: String = ""
 )

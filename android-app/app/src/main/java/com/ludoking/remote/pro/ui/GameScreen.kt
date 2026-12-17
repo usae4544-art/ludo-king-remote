@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ludoking.remote.pro.BuildConfig
+import com.ludoking.remote.pro.model.GameMode
 import com.ludoking.remote.pro.model.MatchState
 import com.ludoking.remote.pro.model.PlayerColor
 import com.ludoking.remote.pro.model.TurnPhase
@@ -155,6 +157,7 @@ fun GameScreen(
             }
 
             // Top Corner Pods (Red & Green)
+            val onlineMine = if (match.mode == GameMode.ONLINE_ROOM) state.onlineUi.myColor else null
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -164,6 +167,7 @@ fun GameScreen(
                     color = PlayerColor.RED,
                     alignLeft = true,
                     rollingFace = state.rollingFace,
+                    onlineMyColor = onlineMine,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
@@ -172,6 +176,7 @@ fun GameScreen(
                     color = PlayerColor.GREEN,
                     alignLeft = false,
                     rollingFace = state.rollingFace,
+                    onlineMyColor = onlineMine,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
@@ -205,6 +210,7 @@ fun GameScreen(
                     color = PlayerColor.BLUE,
                     alignLeft = true,
                     rollingFace = state.rollingFace,
+                    onlineMyColor = onlineMine,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
@@ -213,6 +219,7 @@ fun GameScreen(
                     color = PlayerColor.YELLOW,
                     alignLeft = false,
                     rollingFace = state.rollingFace,
+                    onlineMyColor = onlineMine,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
@@ -281,7 +288,7 @@ fun GameScreen(
                         Text("Resume Game", fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "Ludo King • v2.0.0",
+                        "Ludo King • v${BuildConfig.VERSION_NAME}",
                         color = Color(0xFF93C5FD),
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center,
@@ -399,8 +406,9 @@ fun GameScreen(
         )
     }
 
-    // Winner Podium Modal
+    // Winner Podium Modal + Animated Confetti
     if (match.phase == TurnPhase.FINISHED) {
+        VictoryConfettiOverlay()
         val medals = listOf("🥇 1st", "🥈 2nd", "🥉 3rd", "4th")
         AlertDialog(
             onDismissRequest = {},
@@ -470,12 +478,14 @@ private fun PlayerCornerPod(
     color: PlayerColor,
     alignLeft: Boolean,
     rollingFace: Int?,
+    onlineMyColor: PlayerColor?,
     onDiceClick: (PlayerColor) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val seat = match.players[color] ?: return
     val isTurn = seat.active && match.currentColor == color && match.phase != TurnPhase.FINISHED
-    val canClickDice = isTurn && match.phase == TurnPhase.ROLL && !seat.isAi
+    val isAllowedLocal = onlineMyColor == null || onlineMyColor == color
+    val canClickDice = isTurn && match.phase == TurnPhase.ROLL && !seat.isAi && isAllowedLocal
     val isRolling = isTurn && match.phase == TurnPhase.ROLLING
     val diceVal = when {
         isRolling -> rollingFace ?: 6
@@ -486,9 +496,14 @@ private fun PlayerCornerPod(
     val subText = when {
         !seat.active -> ""
         seat.rank != null -> if (seat.rank == 1) "Winner 👑" else "Rank #${seat.rank}"
-        isTurn && match.phase == TurnPhase.ROLL -> if (seat.isAi) "Thinking..." else "Tap Dice!"
-        isTurn && match.phase == TurnPhase.SELECT -> if (seat.isAi) "Moving..." else "Pick Pawn"
+        isTurn && match.phase == TurnPhase.ROLL -> when {
+            seat.isAi -> "Thinking..."
+            !isAllowedLocal -> "Friend's Turn"
+            else -> "Tap Dice!"
+        }
+        isTurn && match.phase == TurnPhase.SELECT -> if (seat.isAi) "Moving..." else if (isAllowedLocal) "Pick Pawn" else "Moving..."
         isTurn -> "Rolling..."
+        onlineMyColor == color -> "You"
         else -> if (seat.isAi) "Bot" else "Waiting"
     }
 

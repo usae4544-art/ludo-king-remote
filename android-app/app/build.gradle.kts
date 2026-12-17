@@ -11,8 +11,8 @@ android {
         applicationId = "com.ludoking.remote.pro"
         minSdk = 24
         targetSdk = 34
-        versionCode = 200
-        versionName = "2.0.0"
+        versionCode = 300
+        versionName = "3.0.0"
     }
 
     buildFeatures {

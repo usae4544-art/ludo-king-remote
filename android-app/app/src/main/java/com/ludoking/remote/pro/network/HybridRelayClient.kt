@@ -26,6 +26,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
 import java.util.Collections
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -35,6 +36,17 @@ import java.util.concurrent.atomic.AtomicInteger
 enum class RelayRole(val key: String) {
     HOST("host"),
     REMOTE("remote")
+}
+
+data class RelayChannelConfig(
+    val topicPrefix: String = "ludoking-antigem-v1",
+    val lanUdpPort: Int = 49281,
+    val lanTcpPort: Int = 49282
+) {
+    companion object {
+        val REMOTE_CONTROL = RelayChannelConfig("ludoking-antigem-v1", 49281, 49282)
+        val ONLINE_ROOM = RelayChannelConfig("ludoking-online-v1", 49283, 49284)
+    }
 }
 
 data class RelayStatus(
@@ -53,31 +65,31 @@ class HybridRelayClient(
     private val context: Context?,
     private val role: RelayRole,
     val pairingCode: String,
+    private val channelConfig: RelayChannelConfig = RelayChannelConfig.REMOTE_CONTROL,
     private val onMessage: (JSONObject, String) -> Unit,
     private val onStatusChange: (RelayStatus) -> Unit
 ) {
     companion object {
-        const val LAN_UDP_PORT = 49281
-        const val LAN_TCP_PORT = 49282
         private val MQTT_BROKERS = listOf(
             "HiveMQ" to "wss://broker.hivemq.com:8884/mqtt",
             "EMQX" to "wss://broker.emqx.io:8084/mqtt"
         )
     }
 
+    val selfId: String = UUID.randomUUID().toString().take(12)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val closed = AtomicBoolean(false)
     private val seq = AtomicInteger(0)
 
     private val subTopic = if (role == RelayRole.HOST) {
-        "ludoking-antigem-v1/$pairingCode/cmd"
+        "${channelConfig.topicPrefix}/$pairingCode/cmd"
     } else {
-        "ludoking-antigem-v1/$pairingCode/state"
+        "${channelConfig.topicPrefix}/$pairingCode/state"
     }
     private val pubTopic = if (role == RelayRole.HOST) {
-        "ludoking-antigem-v1/$pairingCode/state"
+        "${channelConfig.topicPrefix}/$pairingCode/state"
     } else {
-        "ludoking-antigem-v1/$pairingCode/cmd"
+        "${channelConfig.topicPrefix}/$pairingCode/cmd"
     }
 
     private val seenIds = LinkedHashSet<String>()
@@ -86,7 +98,7 @@ class HybridRelayClient(
     // LAN state
     private var udpSocket: DatagramSocket? = null
     private var tcpServer: ServerSocket? = null
-    private var actualTcpPort: Int = LAN_TCP_PORT
+    private var actualTcpPort: Int = channelConfig.lanTcpPort
     private val tcpPeers = CopyOnWriteArrayList<TcpPeer>()
     private val lanThreads = CopyOnWriteArrayList<Thread>()
     private val lanWriteExecutor = Executors.newSingleThreadExecutor()
@@ -135,9 +147,11 @@ class HybridRelayClient(
 
     fun send(payload: JSONObject): Boolean {
         if (closed.get()) return false
-        val id = "${role.key}_${System.currentTimeMillis().toString(36)}_${seq.incrementAndGet()}"
+        val id = "${selfId}_${System.currentTimeMillis().toString(36)}_${seq.incrementAndGet()}"
         val envelope = JSONObject(payload.toString())
         envelope.put("from", role.key)
+        envelope.put("senderId", selfId)
+        envelope.put("_code", pairingCode)
         envelope.put("msgId", id)
         envelope.put("ts", System.currentTimeMillis())
         val raw = envelope.toString()
@@ -173,15 +187,19 @@ class HybridRelayClient(
         if (closed.get()) return
         try {
             val obj = JSONObject(raw)
-            if (obj.optString("from") == role.key) return
+            val msgSender = obj.optString("senderId", "")
+            if (msgSender.isNotEmpty() && msgSender == selfId) return
+            if (msgSender.isEmpty() && obj.optString("from") == role.key) return
+
             val codeInMsg = obj.optString("_code", "")
             if (codeInMsg.isNotEmpty() && codeInMsg != pairingCode) return
+
             val msgId = obj.optString("msgId", "")
             if (msgId.isNotEmpty()) {
                 synchronized(seenLock) {
                     if (seenIds.contains(msgId)) return
                     seenIds.add(msgId)
-                    if (seenIds.size > 250) {
+                    if (seenIds.size > 300) {
                         val first = seenIds.iterator().next()
                         seenIds.remove(first)
                     }
@@ -217,7 +235,7 @@ class HybridRelayClient(
     private fun startLanTransport() {
         try {
             val wm = context?.applicationContext?.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            multicastLock = wm?.createMulticastLock("ludo_lan_discovery")?.apply {
+            multicastLock = wm?.createMulticastLock("ludo_lan_${channelConfig.lanUdpPort}")?.apply {
                 setReferenceCounted(false)
                 acquire()
             }
@@ -232,11 +250,10 @@ class HybridRelayClient(
     }
 
     private fun startLanHost() {
-        // TCP Server accepting Remote peers
         val serverThread = Thread({
             try {
                 val srv = try {
-                    ServerSocket(LAN_TCP_PORT).also { actualTcpPort = LAN_TCP_PORT }
+                    ServerSocket(channelConfig.lanTcpPort).also { actualTcpPort = channelConfig.lanTcpPort }
                 } catch (_: Throwable) {
                     ServerSocket(0).also { actualTcpPort = it.localPort }
                 }
@@ -250,17 +267,16 @@ class HybridRelayClient(
                 }
             } catch (_: Throwable) {
             }
-        }, "ludo-lan-tcp-srv")
+        }, "ludo-lan-tcp-srv-${channelConfig.lanTcpPort}")
         lanThreads.add(serverThread)
         serverThread.start()
 
-        // UDP Responder answering discovery broadcasts with matching pairingCode
         val udpThread = Thread({
             try {
                 val sock = DatagramSocket(null).apply {
                     reuseAddress = true
                     broadcast = true
-                    bind(InetSocketAddress(LAN_UDP_PORT))
+                    bind(InetSocketAddress(channelConfig.lanUdpPort))
                 }
                 udpSocket = sock
                 val buf = ByteArray(512)
@@ -268,8 +284,10 @@ class HybridRelayClient(
                     val pkt = DatagramPacket(buf, buf.size)
                     sock.receive(pkt)
                     val msg = String(pkt.data, 0, pkt.length, StandardCharsets.UTF_8).trim()
-                    if (msg == "LUDO_DISCOVER:$pairingCode") {
-                        val replyBytes = "LUDO_HOST:$pairingCode:$actualTcpPort"
+                    if (msg == "LUDO_DISCOVER:${channelConfig.topicPrefix}:$pairingCode" ||
+                        msg == "LUDO_DISCOVER:$pairingCode"
+                    ) {
+                        val replyBytes = "LUDO_HOST:${channelConfig.topicPrefix}:$pairingCode:$actualTcpPort"
                             .toByteArray(StandardCharsets.UTF_8)
                         val reply = DatagramPacket(replyBytes, replyBytes.size, pkt.address, pkt.port)
                         sock.send(reply)
@@ -277,7 +295,7 @@ class HybridRelayClient(
                 }
             } catch (_: Throwable) {
             }
-        }, "ludo-lan-udp-srv")
+        }, "ludo-lan-udp-srv-${channelConfig.lanUdpPort}")
         lanThreads.add(udpThread)
         udpThread.start()
     }
@@ -291,20 +309,19 @@ class HybridRelayClient(
                     if (discovered != null) {
                         connectLanTcp(discovered.first, discovered.second)
                     } else {
-                        // Direct gateway fallback for Android Hotspots where UDP broadcast is blocked
                         for (ip in candidateGatewayIps()) {
                             if (closed.get()) break
-                            if (connectLanTcp(ip, LAN_TCP_PORT)) break
+                            if (connectLanTcp(ip, channelConfig.lanTcpPort)) break
                         }
                     }
                 }
                 try {
-                    Thread.sleep(if (hasActiveTcp) 3000 else 1200)
+                    Thread.sleep(if (hasActiveTcp) 3000 else 1100)
                 } catch (_: InterruptedException) {
                     break
                 }
             }
-        }, "ludo-lan-remote-disc")
+        }, "ludo-lan-disc-${channelConfig.lanUdpPort}")
         lanThreads.add(discThread)
         discThread.start()
     }
@@ -314,24 +331,26 @@ class HybridRelayClient(
         return try {
             sock = DatagramSocket().apply {
                 broadcast = true
-                soTimeout = 700
+                soTimeout = 650
             }
-            val probe = "LUDO_DISCOVER:$pairingCode".toByteArray(StandardCharsets.UTF_8)
+            val probe = "LUDO_DISCOVER:${channelConfig.topicPrefix}:$pairingCode".toByteArray(StandardCharsets.UTF_8)
             for (addr in collectBroadcastAddresses()) {
                 try {
-                    sock.send(DatagramPacket(probe, probe.size, addr, LAN_UDP_PORT))
+                    sock.send(DatagramPacket(probe, probe.size, addr, channelConfig.lanUdpPort))
                 } catch (_: Throwable) {
                 }
             }
             val buf = ByteArray(512)
             val resp = DatagramPacket(buf, buf.size)
-            val deadline = System.currentTimeMillis() + 850
+            val deadline = System.currentTimeMillis() + 800
             while (System.currentTimeMillis() < deadline && !closed.get()) {
                 sock.receive(resp)
                 val txt = String(resp.data, 0, resp.length, StandardCharsets.UTF_8).trim()
                 val parts = txt.split(':')
-                if (parts.size == 3 && parts[0] == "LUDO_HOST" && parts[1] == pairingCode) {
-                    val port = parts[2].toIntOrNull() ?: LAN_TCP_PORT
+                if (parts.size == 4 && parts[0] == "LUDO_HOST" &&
+                    parts[1] == channelConfig.topicPrefix && parts[2] == pairingCode
+                ) {
+                    val port = parts[3].toIntOrNull() ?: channelConfig.lanTcpPort
                     val hostIp = resp.address.hostAddress ?: continue
                     return hostIp to port
                 }
@@ -347,17 +366,17 @@ class HybridRelayClient(
     private fun connectLanTcp(hostIp: String, port: Int): Boolean {
         return try {
             val sock = Socket()
-            sock.connect(InetSocketAddress(hostIp, port), 900)
+            sock.connect(InetSocketAddress(hostIp, port), 850)
             sock.tcpNoDelay = true
             val peer = TcpPeer(sock)
             peer.verified = true
             tcpPeers.add(peer)
-            // Send LAN handshake containing pairingCode for strict verification on Host
             val hello = JSONObject()
-                .put("type", "HELLO")
+                .put("type", "LAN_PING")
                 .put("_code", pairingCode)
                 .put("from", role.key)
-                .put("msgId", "lan_hello_${System.currentTimeMillis()}")
+                .put("senderId", selfId)
+                .put("msgId", "lan_ping_${selfId}_${System.currentTimeMillis()}")
             peer.sendLine(hello.toString())
             notifyStatus()
             spawnTcpReader(peer, isHostSide = false)
@@ -383,6 +402,7 @@ class HybridRelayClient(
                             break
                         }
                     }
+                    if (obj.optString("type") == "LAN_PING") continue
                     handleIncomingRaw(line, "LAN Offline")
                 }
             } catch (_: Throwable) {
@@ -391,7 +411,7 @@ class HybridRelayClient(
                 tcpPeers.remove(peer)
                 notifyStatus()
             }
-        }, "ludo-lan-tcp-read")
+        }, "ludo-lan-read-${channelConfig.lanTcpPort}")
         lanThreads.add(readerThread)
         readerThread.start()
     }
@@ -453,7 +473,7 @@ class HybridRelayClient(
                     return
                 }
                 conn.buf = ByteArray(0)
-                val cid = "lk_${role.key}_${System.currentTimeMillis().toString(36).takeLast(5)}_${(100..999).random()}"
+                val cid = "lk_${selfId.take(6)}_${(100..999).random()}"
                 webSocket.send(MqttCodec.encodeConnect(cid, 20).toByteString())
             }
 
