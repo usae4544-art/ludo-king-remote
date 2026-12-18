@@ -3,11 +3,16 @@ package com.ludoking.remote.pro.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +38,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SettingsRemote
@@ -53,8 +57,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,13 +66,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -112,23 +122,81 @@ fun HomeScreen(
     val theme = state.profile.selectedTheme
     val inf = rememberInfiniteTransition(label = "home_crown")
     val crownScale by inf.animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.03f,
-        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
+        initialValue = 0.96f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(tween(1450), RepeatMode.Reverse),
         label = "crown_breathe"
     )
+    val jewelFloat by inf.animateFloat(
+        initialValue = -4f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
+        label = "jewel_float"
+    )
+    val raySpin by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing), RepeatMode.Restart),
+        label = "ray_spin"
+    )
+    val orbPhase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart),
+        label = "orb_phase"
+    )
+
+    val entryPop = remember { Animatable(0.86f) }
+    LaunchedEffect(Unit) {
+        entryPop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(theme.bgTop), Color(0xFF0A2563), Color(theme.bgBottom))
+                    listOf(Color(theme.bgTop), Color(0xFF0B296E), Color(theme.bgBottom))
                 )
             )
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
+        // Animated Arena Sunburst + Floating Ludo Jewel Particles
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val rayCenter = Offset(size.width / 2f, size.height * 0.22f)
+            rotate(raySpin, pivot = rayCenter) {
+                for (i in 0 until 12) {
+                    rotate(i * 30f, pivot = rayCenter) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                listOf(Color(0x16FACC15), Color.Transparent),
+                                startY = rayCenter.y,
+                                endY = rayCenter.y + size.width * 0.85f
+                            ),
+                            topLeft = Offset(rayCenter.x - 28f, rayCenter.y),
+                            size = Size(56f, size.width * 0.85f)
+                        )
+                    }
+                }
+            }
+
+            val gemColors = listOf(
+                Color(0x30E11D2E),
+                Color(0x3000A651),
+                Color(0x300088EE),
+                Color(0x30FACC15)
+            )
+            for (idx in 0 until 10) {
+                val col = gemColors[idx % gemColors.size]
+                val baseX = ((idx * 97 + 41) % 100) / 100f * size.width
+                val yProgress = (orbPhase + idx * 0.13f) % 1f
+                val y = size.height * (1.05f - yProgress * 1.15f)
+                val rad = (14f + (idx % 4) * 7f)
+                drawCircle(color = col, radius = rad, center = Offset(baseX, y))
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -209,32 +277,76 @@ fun HomeScreen(
                 }
             }
 
-            // Royal Crown Banner
+            // Royal Crown Banner with Floating Pawn Jewels
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = entryPop.value
+                        scaleY = entryPop.value
+                    }
                     .padding(vertical = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
                         .scale(crownScale)
-                        .shadow(14.dp, RoundedCornerShape(24.dp))
+                        .shadow(18.dp, RoundedCornerShape(26.dp))
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Color(0xFFB45309))
+                        .padding(bottom = 4.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .background(
-                            Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF1E3A8A), Color(0xFF0A1D52)))
+                            Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF1D4ED8), Color(0xFF0A1D52)))
                         )
-                        .border(2.2.dp, Color(0xFFFACC15), RoundedCornerShape(24.dp))
-                        .padding(horizontal = 26.dp, vertical = 12.dp),
+                        .border(2.2.dp, Color(0xFFFDE047), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("👑", fontSize = 34.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .graphicsLayer { translationY = jewelFloat }
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE11D2E))
+                                    .border(1.5.dp, Color.White, CircleShape)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .graphicsLayer { translationY = -jewelFloat }
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF00A651))
+                                    .border(1.5.dp, Color.White, CircleShape)
+                            )
+                            Text("👑", fontSize = 36.sp)
+                            Box(
+                                modifier = Modifier
+                                    .graphicsLayer { translationY = -jewelFloat }
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF0088EE))
+                                    .border(1.5.dp, Color.White, CircleShape)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .graphicsLayer { translationY = jewelFloat }
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFACC15))
+                                    .border(1.5.dp, Color.White, CircleShape)
+                            )
+                        }
                         Text(
                             "LUDO KING",
-                            fontSize = 27.sp,
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.Black,
-                            letterSpacing = 2.sp,
+                            letterSpacing = 2.2.sp,
                             color = Color(0xFFFACC15)
                         )
                         Text(
@@ -252,11 +364,18 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(74.dp)
-                    .shadow(10.dp, RoundedCornerShape(18.dp))
+                    .height(82.dp)
+                    .graphicsLayer {
+                        scaleX = entryPop.value
+                        scaleY = entryPop.value
+                    }
+                    .shadow(14.dp, RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFFB45309))
+                    .padding(bottom = 4.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF7C3AED), Color(0xFF2563EB))))
-                    .border(2.dp, Color(0xFFFACC15), RoundedCornerShape(18.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF7C3AED), Color(0xFF2563EB), Color(0xFF0284C7))))
+                    .border(2.dp, Color(0xFFFDE047), RoundedCornerShape(18.dp))
                     .clickable { onOpenOnlineRoom() }
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart
@@ -266,33 +385,48 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0x33FFFFFF)),
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(Color(0x38FFFFFF))
+                                .border(1.dp, Color(0x88FDE047), RoundedCornerShape(13.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Public, contentDescription = "Online", tint = Color(0xFFFDE047), modifier = Modifier.size(24.dp))
+                            Icon(Icons.Rounded.Public, contentDescription = "Online", tint = Color(0xFFFDE047), modifier = Modifier.size(26.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "PLAY ONLINE",
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Black
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFF16A34A))
+                                        .border(1.dp, Color(0xFF86EFAC), RoundedCornerShape(50))
+                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                ) {
+                                    Text("LIVE CAM+MIC", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                                }
+                            }
                             Text(
-                                "PLAY ONLINE WITH FRIENDS",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                            Text(
-                                "📹 Video Cam • 🎤 Voice • 💬 Chat • Link Share",
-                                color = Color(0xFFFDE047),
+                                "Link share karein • Video Call, Voice & Chat",
+                                color = Color(0xFFFEF08A),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
-                    Text("→", color = Color(0xFFFACC15), fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    Text("→", color = Color(0xFFFDE047), fontSize = 22.sp, fontWeight = FontWeight.Black)
                 }
             }
 
@@ -579,17 +713,27 @@ private fun ModeTileCard(
 ) {
     Box(
         modifier = modifier
-            .height(116.dp)
-            .shadow(12.dp, RoundedCornerShape(22.dp))
+            .height(118.dp)
+            .shadow(14.dp, RoundedCornerShape(22.dp))
             .clip(RoundedCornerShape(22.dp))
             .background(bottomColor)
-            .padding(bottom = 4.dp)
+            .padding(bottom = 4.5.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
             .border(2.dp, borderColor, RoundedCornerShape(20.dp))
             .clickable { onClick() }
             .padding(13.dp)
     ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(62.dp)
+                .alpha(0.14f)
+                .graphicsLayer { rotationZ = -14f }
+        )
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
@@ -598,7 +742,8 @@ private fun ModeTileCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0x33FFFFFF)),
+                    .background(Color(0x38FFFFFF))
+                    .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = title, tint = Color.White, modifier = Modifier.size(22.dp))

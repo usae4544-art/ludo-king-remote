@@ -12,12 +12,20 @@
   <div id="appShell" class="app-shell">
     <!-- LOBBY SCREEN -->
     <section id="screenLobby" class="screen lobby-screen">
-      <header class="lobby-topbar">
+      <div class="lobby-sunburst" aria-hidden="true"></div>
+      <div class="lobby-floaters" aria-hidden="true">
+        <span class="floater-orb o1"></span>
+        <span class="floater-orb o2"></span>
+        <span class="floater-orb o3"></span>
+        <span class="floater-orb o4"></span>
+      </div>
+
+      <header class="lobby-topbar anim-pop-1">
         <div class="lobby-profile-pill">
           <div class="lobby-avatar-circle" id="lobbyAvatarPreview">👑</div>
           <div>
             <div class="logo-title">LUDO KING</div>
-            <div class="logo-sub">NO ADS • OFFLINE &amp; ONLINE</div>
+            <div class="logo-sub">NO ADS • 3D ARENA</div>
           </div>
         </div>
         <div class="topbar-actions">
@@ -28,19 +36,33 @@
         </div>
       </header>
 
+      <div class="lobby-crown-banner anim-pop-2">
+        <div class="crown-jewels">
+          <span class="jewel-dot j-red"></span>
+          <span class="jewel-dot j-green"></span>
+          <span class="crown-hero-ico">👑</span>
+          <span class="jewel-dot j-blue"></span>
+          <span class="jewel-dot j-yellow"></span>
+        </div>
+        <div class="crown-hero-sub">ROLL • RACE • CONQUER</div>
+      </div>
+
       <!-- ONLINE ROOM HERO CARD -->
-      <button type="button" class="online-hero-btn" id="btnOpenOnlineMode">
+      <button type="button" class="online-hero-btn anim-pop-3" id="btnOpenOnlineMode">
         <div class="online-hero-left">
           <span class="online-hero-ico">🌐</span>
           <div>
-            <div class="online-hero-title">PLAY ONLINE WITH FRIENDS</div>
-            <div class="online-hero-sub">Room banayein, Link share karein — Video Cam, Voice Mic &amp; Chat ke saath!</div>
+            <div class="online-hero-title-row">
+              <span class="online-hero-title">PLAY ONLINE</span>
+              <span class="live-cam-tag">LIVE CAM+MIC</span>
+            </div>
+            <div class="online-hero-sub">Link share karein • Video Call, Voice &amp; Chat!</div>
           </div>
         </div>
         <span class="arrow">→</span>
       </button>
 
-      <main class="lobby-card">
+      <main class="lobby-card anim-pop-4">
         <div class="section-label">SELECT OFFLINE MODE</div>
         <div class="mode-grid three-cols">
           <button type="button" class="mode-btn mode-pass active" data-mode="pass">
@@ -232,7 +254,7 @@
         <button type="button" class="modal-btn danger" id="btnSettingsLobby">🏠 Exit to Lobby</button>
         <button type="button" class="modal-btn secondary" id="btnCloseSettings">Resume Game</button>
       </div>
-      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.2.0</div>
+      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.3.0</div>
     </div>
   </div>
 

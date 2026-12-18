@@ -121,14 +121,16 @@ export function buildLudoBoardSvg() {
   return parts.join('');
 }
 
+function buildFacePipsHtml(val) {
+  const pips = DICE_PIPS[val] || DICE_PIPS[1];
+  return Array.from({ length: 9 }, (_, i) => `<span class="pip ${pips.includes(i) ? 'on' : ''}"></span>`).join('');
+}
+
 export function renderDiceFaces(containerEl, value, rolling = false) {
-  const displayVal = value || 1;
-  const pips = DICE_PIPS[displayVal] || DICE_PIPS[1];
+  const displayVal = Math.max(1, Math.min(6, Number(value) || 1));
   containerEl.classList.toggle('rolling', rolling);
-  containerEl.innerHTML = Array.from({ length: 9 }, (_, i) => {
-    const active = pips.includes(i);
-    return `<span class="pip ${active ? 'on' : ''}"></span>`;
-  }).join('');
+  containerEl.classList.remove('show-1', 'show-2', 'show-3', 'show-4', 'show-5', 'show-6');
+  containerEl.classList.add(`show-${displayVal}`);
 }
 
 export function computeClusteredPositions(state, overrideItem = null) {
@@ -240,6 +242,10 @@ export class LudoBoardUI {
             <div class="chat-bubble pos-tr hidden" id="bubble-green"></div>
             <div class="chat-bubble pos-bl hidden" id="bubble-blue"></div>
             <div class="chat-bubble pos-br hidden" id="bubble-yellow"></div>
+            <div class="emoji-burst-slot pos-tl hidden" id="emojiBurst-red"></div>
+            <div class="emoji-burst-slot pos-tr hidden" id="emojiBurst-green"></div>
+            <div class="emoji-burst-slot pos-bl hidden" id="emojiBurst-blue"></div>
+            <div class="emoji-burst-slot pos-br hidden" id="emojiBurst-yellow"></div>
           </div>
         </div>
 
@@ -256,7 +262,7 @@ export class LudoBoardUI {
             <button type="button" class="media-pill-btn unlock hidden" id="btnGameAudioUnlock" title="Tap to Enable Voice">🔊</button>
           </div>
           <div class="quick-emojis">
-            ${['😂', '🔥', '👏', '😮', '🎲'].map((e) => `<button type="button" class="qe-btn" data-qe="${e}">${e}</button>`).join('')}
+            ${['😂', '🔥', '👏', '😮', '🥳', '🎲'].map((e) => `<button type="button" class="qe-btn" data-qe="${e}">${e}</button>`).join('')}
           </div>
           <button type="button" class="open-chat-btn" id="btnOpenGameChat">💬 Chat</button>
         </div>
@@ -348,7 +354,11 @@ export class LudoBoardUI {
   renderPodHtml(color, side) {
     const diceHtml = `
       <button type="button" class="dice-box dice-${color}" id="dice-${color}" aria-label="${color} dice">
-        <div class="dice-face" id="diceFace-${color}"></div>
+        <div class="dice-3d-cube show-1" id="diceCube-${color}">
+          ${[1, 2, 3, 4, 5, 6].map((n) => `
+            <div class="dice-3d-face face-${n}">${buildFacePipsHtml(n)}</div>
+          `).join('')}
+        </div>
       </button>
     `;
     const cardHtml = `
@@ -441,7 +451,7 @@ export class LudoBoardUI {
       const player = state.players[color];
       const pod = this.podEls.get(color);
       const diceBtn = this.diceEls.get(color);
-      const diceFace = this.root.querySelector(`#diceFace-${color}`);
+      const diceCube = this.root.querySelector(`#diceCube-${color}`);
       const nameEl = this.root.querySelector(`#pname-${color}`);
       const subEl = this.root.querySelector(`#psub-${color}`);
       const rankEl = this.root.querySelector(`#prank-${color}`);
@@ -462,7 +472,7 @@ export class LudoBoardUI {
           avatarEl.textContent = color[0].toUpperCase();
         }
         if (mediaBadgeEl) mediaBadgeEl.className = 'pip-media-badge hidden';
-        renderDiceFaces(diceFace, 1, false);
+        if (diceCube) renderDiceFaces(diceCube, 1, false);
         continue;
       }
 
@@ -535,9 +545,9 @@ export class LudoBoardUI {
       diceBtn.disabled = !canClickDice;
       diceBtn.classList.toggle('can-roll', canClickDice);
       diceBtn.classList.toggle('rolling', isDiceRolling);
-      if (!(isDiceRolling && this.rollingColor === color)) {
+      if (diceCube && !(isDiceRolling && this.rollingColor === color)) {
         const shownVal = isTurn ? (state.diceValue || 6) : 1;
-        renderDiceFaces(diceFace, shownVal, isDiceRolling);
+        renderDiceFaces(diceCube, shownVal, isDiceRolling);
       }
     }
 
@@ -569,21 +579,21 @@ export class LudoBoardUI {
     clearInterval(this.diceAnimTimer);
     this.rollingColor = color;
     const boxEl = this.diceEls.get(color);
-    const faceEl = this.root.querySelector(`#diceFace-${color}`);
-    if (!faceEl) return;
+    const cubeEl = this.root.querySelector(`#diceCube-${color}`);
+    if (!cubeEl) return;
     if (boxEl) {
       boxEl.classList.remove('landed', 'six-hit');
       boxEl.classList.add('rolling');
     }
     let frame = 0;
     const startFace = 1 + Math.floor(Math.random() * 6);
-    renderDiceFaces(faceEl, startFace, true);
+    renderDiceFaces(cubeEl, startFace, true);
     this.diceAnimTimer = setInterval(() => {
       frame += 1;
       const rnd = 1 + ((frame * 2 + Math.floor(Math.random() * 5)) % 6);
-      renderDiceFaces(faceEl, rnd, true);
+      renderDiceFaces(cubeEl, rnd, true);
       if (onTick) onTick(frame);
-    }, 68);
+    }, 90);
   }
 
   stopDiceAnimation(color, finalValue) {
@@ -591,7 +601,8 @@ export class LudoBoardUI {
     this.diceAnimTimer = null;
     this.rollingColor = null;
     const boxEl = this.diceEls.get(color);
-    const faceEl = this.root.querySelector(`#diceFace-${color}`);
+    const cubeEl = this.root.querySelector(`#diceCube-${color}`);
+    if (cubeEl) renderDiceFaces(cubeEl, finalValue, false);
     if (boxEl) {
       boxEl.classList.remove('rolling', 'landed', 'six-hit');
       void boxEl.offsetWidth;
@@ -599,7 +610,11 @@ export class LudoBoardUI {
       if (finalValue === 6) boxEl.classList.add('six-hit');
       setTimeout(() => boxEl.classList.remove('landed', 'six-hit'), 520);
     }
-    if (faceEl) renderDiceFaces(faceEl, finalValue, false);
+  }
+
+  setTokenRewinding(color, tokenIdx, active) {
+    const el = this.tokenEls.get(`${color}_${tokenIdx}`);
+    if (el) el.classList.toggle('rewinding', Boolean(active));
   }
 
   showStepTrail(points, color) {
@@ -641,10 +656,38 @@ export class LudoBoardUI {
     }, 780);
   }
 
+  isEmojiReaction(txt) {
+    const t = String(txt || '').trim();
+    return Boolean(t && t.length <= 8 && !/[A-Za-z0-9]/.test(t));
+  }
+
   showChatBubble(color, senderName, text) {
+    const burstEl = this.root.querySelector(`#emojiBurst-${color}`);
     const el = this.root.querySelector(`#bubble-${color}`);
-    if (!el) return;
     clearTimeout(this.bubbleTimers.get(color));
+
+    if (burstEl && this.isEmojiReaction(text)) {
+      if (el) el.classList.add('hidden');
+      const e = this.esc(text.trim());
+      burstEl.innerHTML = `
+        <span class="emoji-spark s1">${e}</span>
+        <span class="emoji-spark s2">${e}</span>
+        <span class="emoji-spark s3">${e}</span>
+        <span class="emoji-spark s4">${e}</span>
+        <span class="emoji-hero-react">${e}</span>
+        <span class="emoji-sender-pill" style="border-color:${COLOR_META[color].hex};color:${COLOR_META[color].light}">${this.esc(senderName)}</span>
+      `;
+      burstEl.classList.remove('hidden');
+      void burstEl.offsetWidth;
+      this.bubbleTimers.set(color, setTimeout(() => {
+        burstEl.classList.add('hidden');
+        burstEl.innerHTML = '';
+      }, 2400));
+      return;
+    }
+
+    if (burstEl) burstEl.classList.add('hidden');
+    if (!el) return;
     el.innerHTML = `<span class="cb-name" style="color:${COLOR_META[color].light}">${this.esc(senderName)}:</span> <span>${this.esc(text)}</span>`;
     el.style.borderColor = COLOR_META[color].hex;
     el.classList.remove('hidden');

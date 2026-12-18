@@ -1775,9 +1775,9 @@ class LudoApp {
       triggerHaptic(40);
       const cap = committed.lastEvent.captures[0];
       const cutCoords = getTokenCoords(color, move.tokenIdx, move.toProgress);
-      const yardCoords = getTokenCoords(cap.color, cap.tokenIdx, -1);
+      const capStartProg = Math.max(0, Math.min(50, this.matchState.tokens[cap.color]?.[cap.tokenIdx] ?? 0));
 
-      // Keep attacker visually planted on the cut cell while opponent flies back
+      // Keep attacker visually planted on the cut cell while opponent rewinds back along its route
       const updatedToks = { ...this.matchState.tokens };
       updatedToks[color] = [...(updatedToks[color] || [])];
       updatedToks[color][move.tokenIdx] = move.toProgress;
@@ -1785,15 +1785,36 @@ class LudoApp {
 
       this.boardUi.showBurst(cutCoords[0], cutCoords[1], 'CUT! 💥', true);
 
-      // Animate captured pawn flying back to its yard socket
-      for (let f = 1; f <= 6; f += 1) {
-        const t = f / 6;
-        const arc = Math.sin(t * Math.PI);
-        const cx = cutCoords[0] + (yardCoords[0] - cutCoords[0]) * t;
-        const cy = cutCoords[1] + (yardCoords[1] - cutCoords[1]) * t - 1.1 * arc;
-        this.refreshBoardUi({ color: cap.color, tokenIdx: cap.tokenIdx, coords: [cx, cy] });
-        await waitMs(48);
+      const stepDelayMs = Math.max(14, Math.min(38, Math.round(560 / (capStartProg + 2))));
+      const reverseTrail = [];
+      this.boardUi.setTokenRewinding(cap.color, cap.tokenIdx, true);
+      for (let p = capStartProg; p >= 0; p -= 1) {
+        const pt = getTokenCoords(cap.color, cap.tokenIdx, p);
+        reverseTrail.push(pt);
+        if (reverseTrail.length > 5) reverseTrail.shift();
+        this.boardUi.showStepTrail(reverseTrail, cap.color);
+        this.refreshBoardUi({ color: cap.color, tokenIdx: cap.tokenIdx, progress: p });
+        if (p % 5 === 0) sound.playHop(0);
+        await waitMs(stepDelayMs);
       }
+      this.boardUi.clearStepTrail();
+
+      const startTrackPt = getTokenCoords(cap.color, cap.tokenIdx, 0);
+      const yardCoords = getTokenCoords(cap.color, cap.tokenIdx, -1);
+      for (let f = 1; f <= 4; f += 1) {
+        const t = f / 4;
+        const arc = Math.sin(t * Math.PI);
+        this.refreshBoardUi({
+          color: cap.color,
+          tokenIdx: cap.tokenIdx,
+          coords: [
+            startTrackPt[0] + (yardCoords[0] - startTrackPt[0]) * t,
+            startTrackPt[1] + (yardCoords[1] - startTrackPt[1]) * t - 0.65 * arc,
+          ],
+        });
+        await waitMs(30);
+      }
+      this.boardUi.setTokenRewinding(cap.color, cap.tokenIdx, false);
     } else if (committed.lastEvent?.reachedHome || committed.lastEvent?.type === 'HOME') {
       sound.playHome();
       triggerHaptic(30);

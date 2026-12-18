@@ -144,18 +144,5 @@ fun Character3DAvatar(
             }
             Spacer(Modifier.height(size * 0.08f))
         }
-
-        // Floating 3D Costume Badge / Crown on Top
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = dy - 3.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color(0xCC061230))
-                .border(1.dp, Color(style.rimHex), RoundedCornerShape(50))
-                .padding(horizontal = 4.dp, vertical = 1.dp)
-        ) {
-            Text(style.emoji, fontSize = (size.value * 0.22f).sp)
-        }
     }
 }

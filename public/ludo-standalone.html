@@ -102,10 +102,138 @@ body[data-theme="midnight"] {
 
 /* ============ LOBBY SCREEN ============ */
 .lobby-screen {
+  position: relative;
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
   justify-content: space-between;
   overflow-y: auto;
-  gap: 9px;
+  overflow-x: hidden;
+  gap: 8px;
+}
+
+.lobby-sunburst {
+  position: fixed;
+  top: -120px;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  margin-left: -260px;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(250, 204, 21, 0.08) 0deg 14deg,
+    transparent 14deg 30deg
+  );
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  animation: sunRotate 24s linear infinite;
+}
+
+@keyframes sunRotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.lobby-floaters {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.floater-orb {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.24;
+  animation: floatUpSlow 8s linear infinite;
+}
+
+.floater-orb.o1 { width: 22px; height: 22px; background: var(--red); left: 12%; animation-delay: 0s; }
+.floater-orb.o2 { width: 16px; height: 16px; background: var(--green); left: 36%; animation-delay: -2.3s; }
+.floater-orb.o3 { width: 24px; height: 24px; background: var(--blue); left: 68%; animation-delay: -4.8s; }
+.floater-orb.o4 { width: 18px; height: 18px; background: var(--gold); left: 88%; animation-delay: -6.1s; }
+
+@keyframes floatUpSlow {
+  0% { transform: translateY(104vh) scale(0.8); opacity: 0; }
+  15% { opacity: 0.26; }
+  85% { opacity: 0.22; }
+  100% { transform: translateY(-10vh) scale(1.15); opacity: 0; }
+}
+
+.anim-pop-1 { position: relative; z-index: 1; animation: cardSlidePop 0.36s ease backwards; }
+.anim-pop-2 { position: relative; z-index: 1; animation: cardSlidePop 0.44s ease 0.05s backwards; }
+.anim-pop-3 { position: relative; z-index: 1; animation: cardSlidePop 0.50s ease 0.10s backwards; }
+.anim-pop-4 { position: relative; z-index: 1; animation: cardSlidePop 0.56s ease 0.15s backwards; }
+
+@keyframes cardSlidePop {
+  from { opacity: 0; transform: translateY(14px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.lobby-crown-banner {
+  margin: 0 auto;
+  padding: 6px 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(30, 74, 175, 0.92), rgba(9, 25, 68, 0.96));
+  border: 2px solid #fde047;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  text-align: center;
+}
+
+.crown-jewels {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.crown-hero-ico {
+  font-size: 24px;
+  display: inline-block;
+  animation: jewelBob 1.5s infinite ease-in-out;
+}
+
+.jewel-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  animation: jewelBob 1.4s infinite ease-in-out;
+}
+.jewel-dot.j-red { background: var(--red); animation-delay: 0s; }
+.jewel-dot.j-green { background: var(--green); animation-delay: 0.25s; }
+.jewel-dot.j-blue { background: var(--blue); animation-delay: 0.5s; }
+.jewel-dot.j-yellow { background: var(--gold); animation-delay: 0.75s; }
+
+@keyframes jewelBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.crown-hero-sub {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #fef08a;
+  margin-top: 1px;
+}
+
+.online-hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.live-cam-tag {
+  background: #16a34a;
+  border: 1px solid #86efac;
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
 }
 
 .lobby-topbar {
@@ -825,80 +953,123 @@ body[data-theme="midnight"] {
 .player-rank { font-size: 12px; font-weight: 900; color: #fde047; }
 
 .dice-box {
-  width: 46px;
-  height: 46px;
-  padding: 6px;
-  border-radius: 12px;
-  border: 2px solid #94a3b8;
-  border-bottom: 5px solid #94a3b8;
-  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 60%, #cbd5e1 100%);
+  position: relative;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: none;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
-  transform-style: preserve-3d;
-  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.42), inset 0 2px 2px rgba(255, 255, 255, 0.9);
-  transition: transform 0.12s ease, box-shadow 0.15s ease;
+  perspective: 240px;
+  --cube-z: 19px;
 }
 
-.dice-box:disabled { cursor: default; opacity: 0.72; }
-.dice-box.can-roll {
-  opacity: 1;
-  border-color: #fde047;
-  border-bottom-color: #b45309;
-  animation: dicePulse 1.05s infinite ease-in-out;
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.65), 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 2px 2px #ffffff;
-}
-.dice-box.can-roll:active {
-  transform: translateY(3px) scale(0.92);
+.dice-box::before {
+  content: '';
+  position: absolute;
+  width: 34px;
+  height: 10px;
+  bottom: 1px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  filter: blur(3px);
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
-@keyframes dicePulse {
+.dice-box.can-roll::before {
+  background: rgba(250, 204, 21, 0.65);
+  filter: blur(6px);
+}
+
+.dice-box:disabled { cursor: default; opacity: 0.75; }
+.dice-box.can-roll { opacity: 1; animation: diceGlowPulse 1.05s infinite ease-in-out; }
+.dice-box.can-roll:active { transform: translateY(3px) scale(0.92); }
+
+@keyframes diceGlowPulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.09); }
 }
 
-.dice-box.rolling {
-  opacity: 1;
-  border-color: #fef08a;
-  border-bottom-color: #d97706;
-  animation: diceCubeTumble 0.52s infinite linear;
-  box-shadow: 0 14px 22px rgba(0, 0, 0, 0.6), 0 0 18px rgba(250, 204, 21, 0.8), inset 0 2px 4px #ffffff;
+.dice-3d-cube {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  transform-style: preserve-3d;
+  transition: transform 280ms cubic-bezier(0.22, 1.32, 0.36, 1);
 }
 
-@keyframes diceCubeTumble {
-  0% { transform: perspective(220px) translateY(0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1.1); }
-  25% { transform: perspective(220px) translateY(-8px) rotateX(28deg) rotateY(-24deg) rotateZ(90deg) scale(1.22); }
-  50% { transform: perspective(220px) translateY(-3px) rotateX(-26deg) rotateY(28deg) rotateZ(180deg) scale(1.14); }
-  75% { transform: perspective(220px) translateY(-9px) rotateX(24deg) rotateY(22deg) rotateZ(270deg) scale(1.22); }
-  100% { transform: perspective(220px) translateY(0px) rotateX(0deg) rotateY(0deg) rotateZ(360deg) scale(1.1); }
+.dice-3d-cube.show-1 { transform: rotateX(-12deg) rotateY(12deg); }
+.dice-3d-cube.show-2 { transform: rotateX(-12deg) rotateY(12deg) rotateX(-90deg); }
+.dice-3d-cube.show-3 { transform: rotateX(-12deg) rotateY(12deg) rotateY(-90deg); }
+.dice-3d-cube.show-4 { transform: rotateX(-12deg) rotateY(12deg) rotateY(90deg); }
+.dice-3d-cube.show-5 { transform: rotateX(-12deg) rotateY(12deg) rotateX(90deg); }
+.dice-3d-cube.show-6 { transform: rotateX(-12deg) rotateY(12deg) rotateY(180deg); }
+
+.dice-3d-cube.rolling {
+  transition: none;
+  animation: cubeSpin3D 0.56s infinite linear;
+}
+
+@keyframes cubeSpin3D {
+  0% { transform: translateY(0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1.08); }
+  25% { transform: translateY(-9px) rotateX(180deg) rotateY(270deg) rotateZ(90deg) scale(1.22); }
+  50% { transform: translateY(-4px) rotateX(360deg) rotateY(540deg) rotateZ(180deg) scale(1.16); }
+  75% { transform: translateY(-10px) rotateX(540deg) rotateY(810deg) rotateZ(270deg) scale(1.24); }
+  100% { transform: translateY(0px) rotateX(720deg) rotateY(1080deg) rotateZ(360deg) scale(1.08); }
+}
+
+.dice-box.landed .dice-3d-cube {
+  filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.75));
 }
 
 .dice-box.landed {
-  animation: diceLandPop 0.36s cubic-bezier(0.22, 1.35, 0.36, 1);
+  animation: diceLandPop 0.36s cubic-bezier(0.22, 1.38, 0.36, 1);
 }
 
-.dice-box.six-hit {
-  box-shadow: 0 0 22px #fde047, 0 5px 14px rgba(0, 0, 0, 0.55), inset 0 2px 3px #ffffff;
+.dice-box.six-hit::before {
+  background: #fde047;
+  transform: scale(1.45);
 }
 
 @keyframes diceLandPop {
-  0% { transform: translateY(-6px) scale(1.28); }
+  0% { transform: translateY(-7px) scale(1.26); }
   55% { transform: translateY(2px) scale(0.92); }
   100% { transform: translateY(0) scale(1); }
 }
 
-.dice-face {
-  width: 100%;
-  height: 100%;
+.dice-3d-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  padding: 5px;
+  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 62%, #cbd5e1 100%);
+  border: 1.6px solid #94a3b8;
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.9), inset 0 -1px 2px rgba(100, 116, 139, 0.3);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
   place-items: center;
+  backface-visibility: hidden;
 }
 
-.pip { width: 6.5px; height: 6.5px; border-radius: 50%; background: transparent; }
+.dice-box.can-roll .dice-3d-face,
+.dice-box.rolling .dice-3d-face,
+.dice-box.six-hit .dice-3d-face {
+  border-color: #facc15;
+}
+
+.dice-3d-face.face-1 { transform: rotateY(0deg) translateZ(var(--cube-z)); }
+.dice-3d-face.face-6 { transform: rotateY(180deg) translateZ(var(--cube-z)); }
+.dice-3d-face.face-3 { transform: rotateY(90deg) translateZ(var(--cube-z)); }
+.dice-3d-face.face-4 { transform: rotateY(-90deg) translateZ(var(--cube-z)); }
+.dice-3d-face.face-2 { transform: rotateX(90deg) translateZ(var(--cube-z)); }
+.dice-3d-face.face-5 { transform: rotateX(-90deg) translateZ(var(--cube-z)); }
+
+.pip { width: 5.8px; height: 5.8px; border-radius: 50%; background: transparent; }
 .pip.on {
   background: #0f172a;
   box-shadow: inset 0 1.5px 2px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.7);
@@ -997,7 +1168,72 @@ body[data-theme="midnight"] {
   50% { transform: translate(-50%, -82%) scale(calc(var(--tok-scale, 1) * 1.28)); }
   100% { transform: translate(-50%, -50%) scale(var(--tok-scale, 1)); }
 }
+.ludo-token.rewinding {
+  z-index: 28;
+  transition: left 24ms linear, top 24ms linear, transform 24ms linear;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85), 0 4px 10px rgba(0, 0, 0, 0.55);
+}
 .ludo-token.finished-pawn { opacity: 0.94; pointer-events: none; }
+
+.emoji-burst-slot {
+  position: absolute;
+  width: 94px;
+  height: 94px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 52;
+  pointer-events: none;
+}
+
+.emoji-burst-slot.pos-tl { top: 6px; left: 6px; }
+.emoji-burst-slot.pos-tr { top: 6px; right: 6px; }
+.emoji-burst-slot.pos-bl { bottom: 6px; left: 6px; }
+.emoji-burst-slot.pos-br { bottom: 6px; right: 6px; }
+
+.emoji-hero-react {
+  font-size: 38px;
+  display: inline-block;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+  animation: emojiMainPop 2.2s ease-out forwards;
+}
+
+.emoji-sender-pill {
+  font-size: 9px;
+  font-weight: 900;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #38bdf8;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-top: -2px;
+}
+
+.emoji-spark {
+  position: absolute;
+  font-size: 18px;
+  opacity: 0;
+  animation: emojiFloatUp 2.1s ease-out forwards;
+}
+.emoji-spark.s1 { --dx: -24px; --dy: -38px; animation-delay: 0.05s; }
+.emoji-spark.s2 { --dx: 24px; --dy: -42px; animation-delay: 0.14s; }
+.emoji-spark.s3 { --dx: -14px; --dy: -62px; animation-delay: 0.24s; }
+.emoji-spark.s4 { --dx: 16px; --dy: -58px; animation-delay: 0.34s; }
+
+@keyframes emojiMainPop {
+  0% { transform: scale(0.3) rotate(-18deg); opacity: 0; }
+  18% { transform: scale(1.45) rotate(14deg); opacity: 1; }
+  34% { transform: scale(1.05) rotate(-12deg); opacity: 1; }
+  52% { transform: scale(1.18) rotate(10deg) translateY(-6px); opacity: 1; }
+  80% { transform: scale(1.05) rotate(-4deg) translateY(-10px); opacity: 1; }
+  100% { transform: scale(0.9) translateY(-20px); opacity: 0; }
+}
+
+@keyframes emojiFloatUp {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  22% { opacity: 1; }
+  100% { transform: translate(var(--dx, 0px), var(--dy, -46px)) scale(1.15); opacity: 0; }
+}
 
 .board-shockwave {
   position: absolute;
@@ -1657,12 +1893,20 @@ body[data-theme="midnight"] {
   <div id="appShell" class="app-shell">
     <!-- LOBBY SCREEN -->
     <section id="screenLobby" class="screen lobby-screen">
-      <header class="lobby-topbar">
+      <div class="lobby-sunburst" aria-hidden="true"></div>
+      <div class="lobby-floaters" aria-hidden="true">
+        <span class="floater-orb o1"></span>
+        <span class="floater-orb o2"></span>
+        <span class="floater-orb o3"></span>
+        <span class="floater-orb o4"></span>
+      </div>
+
+      <header class="lobby-topbar anim-pop-1">
         <div class="lobby-profile-pill">
           <div class="lobby-avatar-circle" id="lobbyAvatarPreview">👑</div>
           <div>
             <div class="logo-title">LUDO KING</div>
-            <div class="logo-sub">NO ADS • OFFLINE &amp; ONLINE</div>
+            <div class="logo-sub">NO ADS • 3D ARENA</div>
           </div>
         </div>
         <div class="topbar-actions">
@@ -1673,19 +1917,33 @@ body[data-theme="midnight"] {
         </div>
       </header>
 
+      <div class="lobby-crown-banner anim-pop-2">
+        <div class="crown-jewels">
+          <span class="jewel-dot j-red"></span>
+          <span class="jewel-dot j-green"></span>
+          <span class="crown-hero-ico">👑</span>
+          <span class="jewel-dot j-blue"></span>
+          <span class="jewel-dot j-yellow"></span>
+        </div>
+        <div class="crown-hero-sub">ROLL • RACE • CONQUER</div>
+      </div>
+
       <!-- ONLINE ROOM HERO CARD -->
-      <button type="button" class="online-hero-btn" id="btnOpenOnlineMode">
+      <button type="button" class="online-hero-btn anim-pop-3" id="btnOpenOnlineMode">
         <div class="online-hero-left">
           <span class="online-hero-ico">🌐</span>
           <div>
-            <div class="online-hero-title">PLAY ONLINE WITH FRIENDS</div>
-            <div class="online-hero-sub">Room banayein, Link share karein — Video Cam, Voice Mic &amp; Chat ke saath!</div>
+            <div class="online-hero-title-row">
+              <span class="online-hero-title">PLAY ONLINE</span>
+              <span class="live-cam-tag">LIVE CAM+MIC</span>
+            </div>
+            <div class="online-hero-sub">Link share karein • Video Call, Voice &amp; Chat!</div>
           </div>
         </div>
         <span class="arrow">→</span>
       </button>
 
-      <main class="lobby-card">
+      <main class="lobby-card anim-pop-4">
         <div class="section-label">SELECT OFFLINE MODE</div>
         <div class="mode-grid three-cols">
           <button type="button" class="mode-btn mode-pass active" data-mode="pass">
@@ -1877,7 +2135,7 @@ body[data-theme="midnight"] {
         <button type="button" class="modal-btn danger" id="btnSettingsLobby">🏠 Exit to Lobby</button>
         <button type="button" class="modal-btn secondary" id="btnCloseSettings">Resume Game</button>
       </div>
-      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.2.0</div>
+      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.3.0</div>
     </div>
   </div>
 
@@ -3832,14 +4090,16 @@ function buildLudoBoardSvg() {
   return parts.join('');
 }
 
+function buildFacePipsHtml(val) {
+  const pips = DICE_PIPS[val] || DICE_PIPS[1];
+  return Array.from({ length: 9 }, (_, i) => `<span class="pip ${pips.includes(i) ? 'on' : ''}"></span>`).join('');
+}
+
 function renderDiceFaces(containerEl, value, rolling = false) {
-  const displayVal = value || 1;
-  const pips = DICE_PIPS[displayVal] || DICE_PIPS[1];
+  const displayVal = Math.max(1, Math.min(6, Number(value) || 1));
   containerEl.classList.toggle('rolling', rolling);
-  containerEl.innerHTML = Array.from({ length: 9 }, (_, i) => {
-    const active = pips.includes(i);
-    return `<span class="pip ${active ? 'on' : ''}"></span>`;
-  }).join('');
+  containerEl.classList.remove('show-1', 'show-2', 'show-3', 'show-4', 'show-5', 'show-6');
+  containerEl.classList.add(`show-${displayVal}`);
 }
 
 function computeClusteredPositions(state, overrideItem = null) {
@@ -3951,6 +4211,10 @@ class LudoBoardUI {
             <div class="chat-bubble pos-tr hidden" id="bubble-green"></div>
             <div class="chat-bubble pos-bl hidden" id="bubble-blue"></div>
             <div class="chat-bubble pos-br hidden" id="bubble-yellow"></div>
+            <div class="emoji-burst-slot pos-tl hidden" id="emojiBurst-red"></div>
+            <div class="emoji-burst-slot pos-tr hidden" id="emojiBurst-green"></div>
+            <div class="emoji-burst-slot pos-bl hidden" id="emojiBurst-blue"></div>
+            <div class="emoji-burst-slot pos-br hidden" id="emojiBurst-yellow"></div>
           </div>
         </div>
 
@@ -3967,7 +4231,7 @@ class LudoBoardUI {
             <button type="button" class="media-pill-btn unlock hidden" id="btnGameAudioUnlock" title="Tap to Enable Voice">🔊</button>
           </div>
           <div class="quick-emojis">
-            ${['😂', '🔥', '👏', '😮', '🎲'].map((e) => `<button type="button" class="qe-btn" data-qe="${e}">${e}</button>`).join('')}
+            ${['😂', '🔥', '👏', '😮', '🥳', '🎲'].map((e) => `<button type="button" class="qe-btn" data-qe="${e}">${e}</button>`).join('')}
           </div>
           <button type="button" class="open-chat-btn" id="btnOpenGameChat">💬 Chat</button>
         </div>
@@ -4059,7 +4323,11 @@ class LudoBoardUI {
   renderPodHtml(color, side) {
     const diceHtml = `
       <button type="button" class="dice-box dice-${color}" id="dice-${color}" aria-label="${color} dice">
-        <div class="dice-face" id="diceFace-${color}"></div>
+        <div class="dice-3d-cube show-1" id="diceCube-${color}">
+          ${[1, 2, 3, 4, 5, 6].map((n) => `
+            <div class="dice-3d-face face-${n}">${buildFacePipsHtml(n)}</div>
+          `).join('')}
+        </div>
       </button>
     `;
     const cardHtml = `
@@ -4152,7 +4420,7 @@ class LudoBoardUI {
       const player = state.players[color];
       const pod = this.podEls.get(color);
       const diceBtn = this.diceEls.get(color);
-      const diceFace = this.root.querySelector(`#diceFace-${color}`);
+      const diceCube = this.root.querySelector(`#diceCube-${color}`);
       const nameEl = this.root.querySelector(`#pname-${color}`);
       const subEl = this.root.querySelector(`#psub-${color}`);
       const rankEl = this.root.querySelector(`#prank-${color}`);
@@ -4173,7 +4441,7 @@ class LudoBoardUI {
           avatarEl.textContent = color[0].toUpperCase();
         }
         if (mediaBadgeEl) mediaBadgeEl.className = 'pip-media-badge hidden';
-        renderDiceFaces(diceFace, 1, false);
+        if (diceCube) renderDiceFaces(diceCube, 1, false);
         continue;
       }
 
@@ -4246,9 +4514,9 @@ class LudoBoardUI {
       diceBtn.disabled = !canClickDice;
       diceBtn.classList.toggle('can-roll', canClickDice);
       diceBtn.classList.toggle('rolling', isDiceRolling);
-      if (!(isDiceRolling && this.rollingColor === color)) {
+      if (diceCube && !(isDiceRolling && this.rollingColor === color)) {
         const shownVal = isTurn ? (state.diceValue || 6) : 1;
-        renderDiceFaces(diceFace, shownVal, isDiceRolling);
+        renderDiceFaces(diceCube, shownVal, isDiceRolling);
       }
     }
 
@@ -4280,21 +4548,21 @@ class LudoBoardUI {
     clearInterval(this.diceAnimTimer);
     this.rollingColor = color;
     const boxEl = this.diceEls.get(color);
-    const faceEl = this.root.querySelector(`#diceFace-${color}`);
-    if (!faceEl) return;
+    const cubeEl = this.root.querySelector(`#diceCube-${color}`);
+    if (!cubeEl) return;
     if (boxEl) {
       boxEl.classList.remove('landed', 'six-hit');
       boxEl.classList.add('rolling');
     }
     let frame = 0;
     const startFace = 1 + Math.floor(Math.random() * 6);
-    renderDiceFaces(faceEl, startFace, true);
+    renderDiceFaces(cubeEl, startFace, true);
     this.diceAnimTimer = setInterval(() => {
       frame += 1;
       const rnd = 1 + ((frame * 2 + Math.floor(Math.random() * 5)) % 6);
-      renderDiceFaces(faceEl, rnd, true);
+      renderDiceFaces(cubeEl, rnd, true);
       if (onTick) onTick(frame);
-    }, 68);
+    }, 90);
   }
 
   stopDiceAnimation(color, finalValue) {
@@ -4302,7 +4570,8 @@ class LudoBoardUI {
     this.diceAnimTimer = null;
     this.rollingColor = null;
     const boxEl = this.diceEls.get(color);
-    const faceEl = this.root.querySelector(`#diceFace-${color}`);
+    const cubeEl = this.root.querySelector(`#diceCube-${color}`);
+    if (cubeEl) renderDiceFaces(cubeEl, finalValue, false);
     if (boxEl) {
       boxEl.classList.remove('rolling', 'landed', 'six-hit');
       void boxEl.offsetWidth;
@@ -4310,7 +4579,11 @@ class LudoBoardUI {
       if (finalValue === 6) boxEl.classList.add('six-hit');
       setTimeout(() => boxEl.classList.remove('landed', 'six-hit'), 520);
     }
-    if (faceEl) renderDiceFaces(faceEl, finalValue, false);
+  }
+
+  setTokenRewinding(color, tokenIdx, active) {
+    const el = this.tokenEls.get(`${color}_${tokenIdx}`);
+    if (el) el.classList.toggle('rewinding', Boolean(active));
   }
 
   showStepTrail(points, color) {
@@ -4352,10 +4625,38 @@ class LudoBoardUI {
     }, 780);
   }
 
+  isEmojiReaction(txt) {
+    const t = String(txt || '').trim();
+    return Boolean(t && t.length <= 8 && !/[A-Za-z0-9]/.test(t));
+  }
+
   showChatBubble(color, senderName, text) {
+    const burstEl = this.root.querySelector(`#emojiBurst-${color}`);
     const el = this.root.querySelector(`#bubble-${color}`);
-    if (!el) return;
     clearTimeout(this.bubbleTimers.get(color));
+
+    if (burstEl && this.isEmojiReaction(text)) {
+      if (el) el.classList.add('hidden');
+      const e = this.esc(text.trim());
+      burstEl.innerHTML = `
+        <span class="emoji-spark s1">${e}</span>
+        <span class="emoji-spark s2">${e}</span>
+        <span class="emoji-spark s3">${e}</span>
+        <span class="emoji-spark s4">${e}</span>
+        <span class="emoji-hero-react">${e}</span>
+        <span class="emoji-sender-pill" style="border-color:${COLOR_META[color].hex};color:${COLOR_META[color].light}">${this.esc(senderName)}</span>
+      `;
+      burstEl.classList.remove('hidden');
+      void burstEl.offsetWidth;
+      this.bubbleTimers.set(color, setTimeout(() => {
+        burstEl.classList.add('hidden');
+        burstEl.innerHTML = '';
+      }, 2400));
+      return;
+    }
+
+    if (burstEl) burstEl.classList.add('hidden');
+    if (!el) return;
     el.innerHTML = `<span class="cb-name" style="color:${COLOR_META[color].light}">${this.esc(senderName)}:</span> <span>${this.esc(text)}</span>`;
     el.style.borderColor = COLOR_META[color].hex;
     el.classList.remove('hidden');
@@ -6502,9 +6803,9 @@ class LudoApp {
       triggerHaptic(40);
       const cap = committed.lastEvent.captures[0];
       const cutCoords = getTokenCoords(color, move.tokenIdx, move.toProgress);
-      const yardCoords = getTokenCoords(cap.color, cap.tokenIdx, -1);
+      const capStartProg = Math.max(0, Math.min(50, this.matchState.tokens[cap.color]?.[cap.tokenIdx] ?? 0));
 
-      // Keep attacker visually planted on the cut cell while opponent flies back
+      // Keep attacker visually planted on the cut cell while opponent rewinds back along its route
       const updatedToks = { ...this.matchState.tokens };
       updatedToks[color] = [...(updatedToks[color] || [])];
       updatedToks[color][move.tokenIdx] = move.toProgress;
@@ -6512,15 +6813,36 @@ class LudoApp {
 
       this.boardUi.showBurst(cutCoords[0], cutCoords[1], 'CUT! 💥', true);
 
-      // Animate captured pawn flying back to its yard socket
-      for (let f = 1; f <= 6; f += 1) {
-        const t = f / 6;
-        const arc = Math.sin(t * Math.PI);
-        const cx = cutCoords[0] + (yardCoords[0] - cutCoords[0]) * t;
-        const cy = cutCoords[1] + (yardCoords[1] - cutCoords[1]) * t - 1.1 * arc;
-        this.refreshBoardUi({ color: cap.color, tokenIdx: cap.tokenIdx, coords: [cx, cy] });
-        await waitMs(48);
+      const stepDelayMs = Math.max(14, Math.min(38, Math.round(560 / (capStartProg + 2))));
+      const reverseTrail = [];
+      this.boardUi.setTokenRewinding(cap.color, cap.tokenIdx, true);
+      for (let p = capStartProg; p >= 0; p -= 1) {
+        const pt = getTokenCoords(cap.color, cap.tokenIdx, p);
+        reverseTrail.push(pt);
+        if (reverseTrail.length > 5) reverseTrail.shift();
+        this.boardUi.showStepTrail(reverseTrail, cap.color);
+        this.refreshBoardUi({ color: cap.color, tokenIdx: cap.tokenIdx, progress: p });
+        if (p % 5 === 0) sound.playHop(0);
+        await waitMs(stepDelayMs);
       }
+      this.boardUi.clearStepTrail();
+
+      const startTrackPt = getTokenCoords(cap.color, cap.tokenIdx, 0);
+      const yardCoords = getTokenCoords(cap.color, cap.tokenIdx, -1);
+      for (let f = 1; f <= 4; f += 1) {
+        const t = f / 4;
+        const arc = Math.sin(t * Math.PI);
+        this.refreshBoardUi({
+          color: cap.color,
+          tokenIdx: cap.tokenIdx,
+          coords: [
+            startTrackPt[0] + (yardCoords[0] - startTrackPt[0]) * t,
+            startTrackPt[1] + (yardCoords[1] - startTrackPt[1]) * t - 0.65 * arc,
+          ],
+        });
+        await waitMs(30);
+      }
+      this.boardUi.setTokenRewinding(cap.color, cap.tokenIdx, false);
     } else if (committed.lastEvent?.reachedHome || committed.lastEvent?.type === 'HOME') {
       sound.playHome();
       triggerHaptic(30);

@@ -1,6 +1,12 @@
 package com.ludoking.remote.pro.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -18,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,8 +59,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -169,6 +178,12 @@ fun RtcVideoPipBox(
     }
 }
 
+private fun isEmojiReactionText(raw: String): Boolean {
+    val t = raw.trim()
+    if (t.isEmpty() || t.length > 8) return false
+    return !t.any { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' }
+}
+
 @Composable
 fun FloatingChatBubble(
     bubble: ActiveChatBubble?,
@@ -176,33 +191,95 @@ fun FloatingChatBubble(
 ) {
     AnimatedVisibility(
         visible = bubble != null,
-        enter = fadeIn() + scaleIn(initialScale = 0.8f),
+        enter = fadeIn() + scaleIn(initialScale = 0.65f),
         exit = fadeOut() + scaleOut(targetScale = 0.85f),
         modifier = modifier
     ) {
         if (bubble != null) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xF00F172A))
-                    .border(1.5.dp, Color(bubble.color.primaryHex), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "${bubble.senderName}: ",
-                    color = Color(bubble.color.lightHex),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    bubble.text,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (isEmojiReactionText(bubble.text)) {
+                val popAnim = remember(bubble.messageId) { Animatable(0.3f) }
+                val floatAnim = remember(bubble.messageId) { Animatable(0f) }
+                val wobbleAnim = remember(bubble.messageId) { Animatable(-14f) }
+
+                LaunchedEffect(bubble.messageId) {
+                    popAnim.animateTo(1.25f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                    popAnim.animateTo(1f, tween(180))
+                }
+                LaunchedEffect(bubble.messageId) {
+                    floatAnim.animateTo(1f, tween(2100, easing = LinearEasing))
+                }
+                LaunchedEffect(bubble.messageId) {
+                    repeat(5) { idx ->
+                        wobbleAnim.animateTo(if (idx % 2 == 0) 14f else -14f, tween(180, easing = FastOutSlowInEasing))
+                    }
+                    wobbleAnim.animateTo(0f, tween(120))
+                }
+
+                val rise = floatAnim.value
+                Box(
+                    modifier = Modifier.size(90.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Rising trailing mini reaction sparkles
+                    val sparkleOffsets = listOf(-24f to -14f, 22f to -18f, -12f to -30f, 16f to -32f)
+                    sparkleOffsets.forEachIndexed { idx, (dx, dy) ->
+                        Text(
+                            text = bubble.text,
+                            fontSize = (18 + (idx % 2) * 4).sp,
+                            modifier = Modifier
+                                .offset(x = (dx * (0.6f + rise)).dp, y = (dy * (0.5f + rise * 1.4f)).dp)
+                                .alpha((1f - rise).coerceIn(0f, 1f))
+                        )
+                    }
+                    // Hero animated reaction emoji + name tag
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = bubble.text,
+                            fontSize = 38.sp,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = popAnim.value
+                                scaleY = popAnim.value
+                                rotationZ = wobbleAnim.value
+                                translationY = -12f * rise
+                            }
+                        )
+                        Text(
+                            text = bubble.senderName,
+                            color = Color(bubble.color.lightHex),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xCC0F172A))
+                                .border(1.dp, Color(bubble.color.primaryHex), RoundedCornerShape(50))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xF00F172A))
+                        .border(1.5.dp, Color(bubble.color.primaryHex), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${bubble.senderName}: ",
+                        color = Color(bubble.color.lightHex),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        bubble.text,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -219,7 +296,7 @@ fun OnlineMediaAndChatStrip(
     onQuickSend: (String) -> Unit,
     onOpenChat: () -> Unit
 ) {
-    val quickEmojis = listOf("😂", "🔥", "👏", "😮", "🎲")
+    val quickEmojis = listOf("😂", "🔥", "👏", "😮", "🥳", "🎲")
 
     Row(
         modifier = Modifier

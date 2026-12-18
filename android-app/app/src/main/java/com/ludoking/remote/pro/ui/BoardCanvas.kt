@@ -20,16 +20,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,10 +46,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -75,6 +70,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 private data class RenderedPawn(
     val color: PlayerColor,
@@ -146,16 +142,19 @@ fun LudoBoardCanvas(
             val cell = size.width / 15f
             drawLudoBoardGrid(cell, theme)
 
-            // Walking motion trail dots
-            if (animatingPawn != null) {
+            // Walking or returning capture motion trail dots
+            val activeTrailColor = animatingPawn?.color ?: returningPawn?.color
+            if (activeTrailColor != null && trailPoints.isNotEmpty()) {
                 trailPoints.forEachIndexed { idx, pt ->
                     val frac = (idx + 1f) / (trailPoints.size + 1f)
                     drawCircle(
-                        color = Color(animatingPawn.color.lightHex).copy(alpha = 0.25f * frac),
-                        radius = cell * 0.24f * frac,
+                        color = Color(activeTrailColor.lightHex).copy(alpha = 0.28f * frac),
+                        radius = cell * 0.26f * frac,
                         center = Offset(pt.x * cell, pt.y * cell)
                     )
                 }
+            }
+            if (animatingPawn != null) {
                 drawCircle(
                     color = Color(animatingPawn.color.lightHex).copy(alpha = 0.42f),
                     radius = cell * 0.56f,
@@ -642,14 +641,53 @@ private fun computePlacedPawns(
     return result
 }
 
-private val DICE_PIPS = mapOf(
-    1 to setOf(4),
-    2 to setOf(0, 8),
-    3 to setOf(0, 4, 8),
-    4 to setOf(0, 2, 6, 8),
-    5 to setOf(0, 2, 4, 6, 8),
-    6 to setOf(0, 2, 3, 5, 6, 8)
+private data class Vec3(val x: Float, val y: Float, val z: Float)
+
+private data class CubeFaceSpec(
+    val value: Int,
+    val normal: Vec3,
+    val uAxis: Vec3,
+    val vAxis: Vec3
 )
+
+private val CUBE_FACES = listOf(
+    CubeFaceSpec(1, Vec3(0f, 0f, 1f), Vec3(1f, 0f, 0f), Vec3(0f, 1f, 0f)),
+    CubeFaceSpec(6, Vec3(0f, 0f, -1f), Vec3(-1f, 0f, 0f), Vec3(0f, 1f, 0f)),
+    CubeFaceSpec(3, Vec3(1f, 0f, 0f), Vec3(0f, 0f, -1f), Vec3(0f, 1f, 0f)),
+    CubeFaceSpec(4, Vec3(-1f, 0f, 0f), Vec3(0f, 0f, 1f), Vec3(0f, 1f, 0f)),
+    CubeFaceSpec(2, Vec3(0f, 1f, 0f), Vec3(1f, 0f, 0f), Vec3(0f, 0f, -1f)),
+    CubeFaceSpec(5, Vec3(0f, -1f, 0f), Vec3(1f, 0f, 0f), Vec3(0f, 0f, 1f))
+)
+
+private val FACE_PIP_OFFSETS: Map<Int, List<Pair<Float, Float>>> = mapOf(
+    1 to listOf(0f to 0f),
+    2 to listOf(-0.46f to -0.46f, 0.46f to 0.46f),
+    3 to listOf(-0.46f to -0.46f, 0f to 0f, 0.46f to 0.46f),
+    4 to listOf(-0.46f to -0.46f, 0.46f to -0.46f, -0.46f to 0.46f, 0.46f to 0.46f),
+    5 to listOf(-0.46f to -0.46f, 0.46f to -0.46f, 0f to 0f, -0.46f to 0.46f, 0.46f to 0.46f),
+    6 to listOf(
+        -0.46f to -0.52f, 0.46f to -0.52f,
+        -0.46f to 0f, 0.46f to 0f,
+        -0.46f to 0.52f, 0.46f to 0.52f
+    )
+)
+
+private fun rotateVec(v: Vec3, rx: Float, ry: Float, rz: Float): Vec3 {
+    val cx = cos(rx)
+    val sx = sin(rx)
+    val y1 = v.y * cx - v.z * sx
+    val z1 = v.y * sx + v.z * cx
+
+    val cy = cos(ry)
+    val sy = sin(ry)
+    val x2 = v.x * cy + z1 * sy
+    val z2 = -v.x * sy + z1 * cy
+
+    if (rz == 0f) return Vec3(x2, y1, z2)
+    val cz = cos(rz)
+    val sz = sin(rz)
+    return Vec3(x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2)
+}
 
 @Composable
 fun LudoDiceBox(
@@ -660,39 +698,26 @@ fun LudoDiceBox(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val inf = rememberInfiniteTransition(label = "dice_anim")
+    val inf = rememberInfiniteTransition(label = "dice_3d_anim")
     val pulseScale by inf.animateFloat(
         initialValue = 1f,
-        targetValue = if (canRoll) 1.10f else 1f,
+        targetValue = if (canRoll) 1.09f else 1f,
         animationSpec = infiniteRepeatable(tween(480, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "dice_pulse"
     )
-    val spinAngle by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = if (rolling) 720f else 0f,
-        animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Restart),
-        label = "dice_spin"
-    )
-    val tiltX by inf.animateFloat(
-        initialValue = -34f,
-        targetValue = 34f,
-        animationSpec = infiniteRepeatable(tween(145, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "dice_tilt_x"
-    )
-    val rollHop by inf.animateFloat(
+    val spinT by inf.animateFloat(
         initialValue = 0f,
         targetValue = if (rolling) 1f else 0f,
-        animationSpec = infiniteRepeatable(tween(160, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "dice_hop"
+        animationSpec = infiniteRepeatable(tween(560, easing = LinearEasing), RepeatMode.Restart),
+        label = "dice_tumble_3d"
     )
 
-    // Springy landing pop when dice stops tumbling
     var wasRolling by remember { mutableStateOf(false) }
-    val landPop = remember { Animatable(1f) }
+    val landBounce = remember { Animatable(1f) }
     LaunchedEffect(rolling, value) {
         if (wasRolling && !rolling) {
-            landPop.snapTo(1.26f)
-            landPop.animateTo(
+            landBounce.snapTo(1.28f)
+            landBounce.animateTo(
                 1f,
                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
             )
@@ -700,74 +725,115 @@ fun LudoDiceBox(
         wasRolling = rolling
     }
 
-    val pips = DICE_PIPS[value.coerceIn(1, 6)] ?: DICE_PIPS[1]!!
-    val pipColor = Color(color.darkHex)
-    val isSixHit = !rolling && value == 6 && !canRoll
-    val borderColor = when {
-        rolling -> Color(0xFFFDE047)
-        canRoll -> Color(0xFFFACC15)
-        isSixHit -> Color(0xFFFBBF24)
+    val targetFace = value.coerceIn(1, 6)
+    val (targetRx, targetRy) = when (targetFace) {
+        1 -> 0f to 0f
+        2 -> (PI / 2.0).toFloat() to 0f
+        3 -> 0f to (-PI / 2.0).toFloat()
+        4 -> 0f to (PI / 2.0).toFloat()
+        5 -> (-PI / 2.0).toFloat() to 0f
+        else -> 0f to PI.toFloat()
+    }
+
+    val isSixHit = !rolling && targetFace == 6 && !canRoll
+    val edgeColor = when {
+        rolling || canRoll || isSixHit -> Color(0xFFFACC15)
         else -> Color(0xFF94A3B8)
     }
-    val combinedScale = (if (rolling) 1.12f + 0.08f * rollHop else if (canRoll) pulseScale else 1f) * landPop.value
+    val pipPrimary = Color(color.primaryHex)
+    val pipDark = Color(color.darkHex)
+    val scaleAll = (if (canRoll) pulseScale else 1f) * landBounce.value
 
-    // Outer glow pedestal + 3D extruded ivory cube
     Box(
         modifier = modifier
-            .size(50.dp)
-            .scale(combinedScale)
-            .graphicsLayer {
-                if (rolling) {
-                    rotationZ = spinAngle
-                    rotationX = tiltX
-                    rotationY = -tiltX * 0.85f
-                    translationY = -7.dp.toPx() * abs(sin(rollHop * PI)).toFloat()
-                    cameraDistance = 14f * density
-                }
-            }
-            .shadow(if (canRoll || rolling) 12.dp else 5.dp, RoundedCornerShape(13.dp))
-            .clip(RoundedCornerShape(13.dp))
-            .background(if (canRoll || rolling) Color(0xFFB45309) else Color(0xFF94A3B8))
-            .padding(bottom = 3.5.dp) // 3D bottom lip extrusion!
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color.White, Color(0xFFF8FAFC), Color(0xFFE2E8F0)),
-                    start = Offset(0f, 0f),
-                    end = Offset(100f, 120f)
-                )
-            )
-            .border(if (canRoll || rolling) 2.5.dp else 1.5.dp, borderColor, RoundedCornerShape(12.dp))
-            .clickable(enabled = canRoll) { onClick() }
-            .padding(6.dp),
+            .size(54.dp)
+            .scale(scaleAll)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = canRoll) { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            for (r in 0..2) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    for (c in 0..2) {
-                        val idx = r * 3 + c
-                        val active = pips.contains(idx)
-                        Box(
-                            modifier = Modifier
-                                .size(7.5.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (active) {
-                                        Brush.radialGradient(listOf(Color(color.primaryHex), pipColor))
-                                    } else {
-                                        Brush.radialGradient(listOf(Color.Transparent, Color.Transparent))
-                                    }
-                                )
-                        )
-                    }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w / 2f
+            val hopFrac = if (rolling) abs(sin(spinT * 2.0 * PI)).toFloat() else 0f
+            val cy = h * 0.50f - h * 0.14f * hopFrac
+            val cubeR = w * 0.25f * (if (rolling) 1.06f + 0.10f * hopFrac else 1f)
+            val camDist = 5.0f
+
+            // Ground shadow that shrinks when the 3D cube jumps upward
+            drawOval(
+                color = if (canRoll || rolling) Color(0x66FACC15) else Color(0x55000000),
+                topLeft = Offset(cx - cubeR * (1.15f - 0.25f * hopFrac), h * 0.80f),
+                size = Size(cubeR * 2f * (1.15f - 0.25f * hopFrac), h * 0.14f)
+            )
+
+            // Pre-rotation brings targetFace forward, then spin/rest tilt rotates whole 3D die
+            val spinRx = if (rolling) (spinT * 4.0 * PI).toFloat() else 0.18f
+            val spinRy = if (rolling) (spinT * 6.0 * PI).toFloat() else -0.18f
+            val spinRz = if (rolling) (spinT * 2.0 * PI).toFloat() else 0f
+
+            fun transformVec(v: Vec3): Vec3 {
+                val aligned = rotateVec(v, targetRx, targetRy, 0f)
+                return rotateVec(aligned, spinRx, spinRy, spinRz)
+            }
+
+            fun projectVec(p: Vec3): Pair<Offset, Float> {
+                val persp = camDist / (camDist - p.z).coerceAtLeast(1.4f)
+                return Offset(cx + p.x * cubeR * persp, cy + p.y * cubeR * persp) to persp
+            }
+
+            val visibleFaces = CUBE_FACES.mapNotNull { face ->
+                val rn = transformVec(face.normal)
+                if (rn.z <= 0.04f) return@mapNotNull null
+                val ru = transformVec(face.uAxis)
+                val rv = transformVec(face.vAxis)
+                Triple(face, rn, ru to rv)
+            }.sortedBy { (_, rn, _) -> rn.z }
+
+            for ((face, rn, axes) in visibleFaces) {
+                val (ru, rv) = axes
+                val corners = listOf(
+                    Vec3(rn.x - ru.x - rv.x, rn.y - ru.y - rv.y, rn.z - ru.z - rv.z),
+                    Vec3(rn.x + ru.x - rv.x, rn.y + ru.y - rv.y, rn.z + ru.z - rv.z),
+                    Vec3(rn.x + ru.x + rv.x, rn.y + ru.y + rv.y, rn.z + ru.z + rv.z),
+                    Vec3(rn.x - ru.x + rv.x, rn.y - ru.y + rv.y, rn.z - ru.z + rv.z)
+                ).map { projectVec(it).first }
+
+                val path = Path().apply {
+                    moveTo(corners[0].x, corners[0].y)
+                    lineTo(corners[1].x, corners[1].y)
+                    lineTo(corners[2].x, corners[2].y)
+                    lineTo(corners[3].x, corners[3].y)
+                    close()
+                }
+
+                // Realistic directional Lambert shading on each 3D ivory face
+                val shade = (0.76f + 0.24f * rn.z.coerceIn(0f, 1f))
+                val faceFill = Color(red = shade, green = shade * 0.99f, blue = shade * 0.96f)
+                drawPath(path, color = faceFill)
+                drawPath(
+                    path,
+                    color = edgeColor,
+                    style = Stroke(width = if (canRoll || rolling) 3.2f else 2.2f, join = StrokeJoin.Round)
+                )
+
+                val pipSpots = FACE_PIP_OFFSETS[face.value].orEmpty()
+                val pipScale = sqrt(rn.z.coerceIn(0.15f, 1f))
+                for ((pu, pv) in pipSpots) {
+                    val worldPip = Vec3(
+                        rn.x + ru.x * pu + rv.x * pv,
+                        rn.y + ru.y * pu + rv.y * pv,
+                        rn.z + ru.z * pu + rv.z * pv
+                    )
+                    val (pt2d, persp) = projectVec(worldPip)
+                    val pipRad = cubeR * 0.175f * persp * pipScale
+                    drawCircle(color = pipDark.copy(alpha = 0.88f), radius = pipRad, center = pt2d)
+                    drawCircle(
+                        color = pipPrimary,
+                        radius = pipRad * 0.72f,
+                        center = Offset(pt2d.x - pipRad * 0.1f, pt2d.y - pipRad * 0.1f)
+                    )
                 }
             }
         }

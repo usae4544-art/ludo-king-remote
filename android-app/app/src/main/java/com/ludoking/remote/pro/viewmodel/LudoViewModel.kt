@@ -645,27 +645,52 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
 
-            // Fly captured opponent pawn back along an arc to its Yard socket!
+            // Rewind captured opponent pawn step-by-step back along its exact track path to its Yard!
             val firstCap = committed.lastCaptures.first()
-            val yardPt = BoardGeometry.getTokenCoords(firstCap.color, firstCap.tokenIdx, -1)
-            val frames = 10
-            for (f in 1..frames) {
-                val t = f.toFloat() / frames
-                val arc = sin(t * PI).toFloat()
-                val rx = cutPt.x + (yardPt.x - cutPt.x) * t
-                val ry = cutPt.y + (yardPt.y - cutPt.y) * t - 1.1f * arc
+            val capStartProg = (currentBeforeCommit.tokens[firstCap.color]?.getOrNull(firstCap.tokenIdx) ?: 0).coerceIn(0, 50)
+            val stepDelayMs = if (capStartProg > 0) (560L / (capStartProg + 2)).coerceIn(14L, 38L) else 45L
+            val reverseTrail = mutableListOf<BoardPoint>()
+            for (p in capStartProg downTo 0) {
+                val pt = BoardGeometry.getTokenCoords(firstCap.color, firstCap.tokenIdx, p)
+                reverseTrail.add(pt)
+                if (reverseTrail.size > 5) reverseTrail.removeAt(0)
+                val hopBounce = if (p % 2 == 0) 1.18f else 0.98f
                 _ui.update {
                     it.copy(
+                        trailPoints = reverseTrail.toList(),
                         returningPawn = AnimatingPawn(
                             color = firstCap.color,
                             tokenIdx = firstCap.tokenIdx,
-                            point = BoardPoint(rx, ry),
-                            hopScale = 1f + 0.35f * arc
+                            point = pt,
+                            hopScale = hopBounce
+                        )
+                    )
+                }
+                if (p % 5 == 0) sound.playHop(0)
+                delay(stepDelayMs)
+            }
+            val startTrackPt = BoardGeometry.getTokenCoords(firstCap.color, firstCap.tokenIdx, 0)
+            val yardPt = BoardGeometry.getTokenCoords(firstCap.color, firstCap.tokenIdx, -1)
+            for (f in 1..4) {
+                val t = f.toFloat() / 4f
+                val arc = sin(t * PI).toFloat()
+                _ui.update {
+                    it.copy(
+                        trailPoints = emptyList(),
+                        returningPawn = AnimatingPawn(
+                            color = firstCap.color,
+                            tokenIdx = firstCap.tokenIdx,
+                            point = BoardPoint(
+                                startTrackPt.x + (yardPt.x - startTrackPt.x) * t,
+                                startTrackPt.y + (yardPt.y - startTrackPt.y) * t - 0.65f * arc
+                            ),
+                            hopScale = 1f + 0.25f * arc
                         )
                     )
                 }
                 delay(30)
             }
+            _ui.update { it.copy(trailPoints = emptyList()) }
         } else if (committed.lastReachedHome) {
             sound.playHome()
             sound.haptic(30)
