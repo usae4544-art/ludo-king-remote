@@ -124,4 +124,37 @@ class LudoEngineTest {
             assertTrue("Face $face should appear reasonably uniformly", counts[face] in 55..150)
         }
     }
+
+    @Test
+    fun customAiSeatsAndCustomNamesSupport1v1AndHybridModes() {
+        val oneVone = LudoEngine.createMatch(
+            playerCount = 2,
+            mode = GameMode.VS_COMPUTER,
+            activeColors = listOf(PlayerColor.RED, PlayerColor.YELLOW),
+            aiColors = setOf(PlayerColor.YELLOW),
+            customNames = mapOf(
+                PlayerColor.RED to "Aarav",
+                PlayerColor.YELLOW to "JARVIS"
+            )
+        )
+        assertEquals(listOf(PlayerColor.RED, PlayerColor.YELLOW), oneVone.activeColors)
+        assertEquals(PlayerColor.RED, oneVone.humanColor)
+        assertFalse(oneVone.players[PlayerColor.RED]!!.isAi)
+        assertTrue(oneVone.players[PlayerColor.YELLOW]!!.isAi)
+        assertEquals("Aarav", oneVone.players[PlayerColor.RED]!!.name)
+        assertEquals("JARVIS", oneVone.players[PlayerColor.YELLOW]!!.name)
+
+        // Two human friends + 1 computer bot in custom Pass & Play / Vs Computer mix
+        val hybrid = LudoEngine.createMatch(
+            playerCount = 3,
+            mode = GameMode.VS_COMPUTER,
+            activeColors = listOf(PlayerColor.BLUE, PlayerColor.RED, PlayerColor.GREEN),
+            aiColors = setOf(PlayerColor.GREEN),
+            quickRules = true
+        )
+        assertFalse(hybrid.players[PlayerColor.BLUE]!!.isAi)
+        assertFalse(hybrid.players[PlayerColor.RED]!!.isAi)
+        assertTrue(hybrid.players[PlayerColor.GREEN]!!.isAi)
+        assertEquals(1, hybrid.quickWinTargetCount)
+    }
 }

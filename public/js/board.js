@@ -1,5 +1,15 @@
 export const COLORS = ['red', 'green', 'yellow', 'blue'];
 
+export const PAWN_MODELS = ['classic', 'crown', 'star', 'shield', 'gem'];
+
+export const PAWN_MODEL_META = {
+  classic: { label: 'Classic', icon: '⚪' },
+  crown: { label: 'Crown', icon: '👑' },
+  star: { label: 'Star', icon: '⭐' },
+  shield: { label: 'Knight', icon: '🛡️' },
+  gem: { label: 'Diamond', icon: '💎' },
+};
+
 export const COLOR_META = {
   red: {
     label: 'RED',

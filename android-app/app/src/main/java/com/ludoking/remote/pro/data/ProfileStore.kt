@@ -12,6 +12,7 @@ import android.media.ExifInterface
 import android.net.Uri
 import com.ludoking.remote.pro.model.BoardTheme
 import com.ludoking.remote.pro.model.CharacterStyle
+import com.ludoking.remote.pro.model.PawnModel
 import com.ludoking.remote.pro.model.PlayerProfile
 import java.io.File
 import java.io.FileOutputStream
@@ -28,10 +29,13 @@ class ProfileStore(private val context: Context) {
         val theme = BoardTheme.entries.firstOrNull { it.name == themeName } ?: BoardTheme.ROYAL_CLASSIC
         val styleName = prefs.getString(KEY_CHAR_STYLE, CharacterStyle.ROYAL_KING.name)
         val style = CharacterStyle.entries.firstOrNull { it.name == styleName } ?: CharacterStyle.ROYAL_KING
+        val pawnName = prefs.getString(KEY_PAWN_MODEL, PawnModel.CLASSIC.name)
+        val pawnModel = PawnModel.entries.firstOrNull { it.name == pawnName } ?: PawnModel.CLASSIC
         return PlayerProfile(
             name = prefs.getString(KEY_NAME, "Player 1") ?: "Player 1",
             avatarIndex = prefs.getInt(KEY_AVATAR, 0),
             characterStyle = style,
+            selectedPawnModel = pawnModel,
             hasCustomPhoto = photoFile.exists() && photoFile.length() > 0,
             wins = prefs.getInt(KEY_WINS, 0),
             gamesPlayed = prefs.getInt(KEY_GAMES, 0),
@@ -47,6 +51,7 @@ class ProfileStore(private val context: Context) {
             .putString(KEY_NAME, profile.name)
             .putInt(KEY_AVATAR, profile.avatarIndex)
             .putString(KEY_CHAR_STYLE, profile.characterStyle.name)
+            .putString(KEY_PAWN_MODEL, profile.selectedPawnModel.name)
             .putInt(KEY_WINS, profile.wins)
             .putInt(KEY_GAMES, profile.gamesPlayed)
             .putInt(KEY_COINS, profile.coins)
@@ -189,6 +194,7 @@ class ProfileStore(private val context: Context) {
         private const val KEY_NAME = "profile_name"
         private const val KEY_AVATAR = "profile_avatar"
         private const val KEY_CHAR_STYLE = "character_style_3d"
+        private const val KEY_PAWN_MODEL = "pawn_model_3d"
         private const val KEY_WINS = "profile_wins"
         private const val KEY_GAMES = "profile_games"
         private const val KEY_COINS = "profile_coins"

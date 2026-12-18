@@ -250,6 +250,7 @@ fun GameScreen(
                     burst = state.burst,
                     avatarBitmap = state.avatarBitmap,
                     avatarColor = match.humanColor,
+                    pawnModel = state.profile.selectedPawnModel,
                     onPawnTapped = onPawnTap,
                     modifier = Modifier.fillMaxWidth()
                 )

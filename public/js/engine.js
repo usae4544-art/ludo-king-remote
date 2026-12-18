@@ -27,14 +27,20 @@ function fairDieRoll() {
 export function createMatch(options = {}) {
   const playerCount = [2, 3, 4].includes(options.playerCount) ? options.playerCount : 4;
   const mode = ['ai', 'quick', 'online'].includes(options.mode) ? options.mode : 'pass';
+  const difficulty = (options.difficulty === 'easy' || options.difficulty === 'casual') ? 'easy' : 'smart';
   const isQuick = mode === 'quick' || Boolean(options.quickRules);
   const activeColors = Array.isArray(options.activeColors) && options.activeColors.length >= 2
     ? options.activeColors.filter((c) => COLORS.includes(c))
     : getDefaultActiveColors(playerCount);
 
-  const humanColor = activeColors.includes(options.humanColor)
-    ? options.humanColor
-    : activeColors[0];
+  const hasExplicitAi = options.aiColors instanceof Set || Array.isArray(options.aiColors);
+  const explicitAiSet = hasExplicitAi ? new Set(options.aiColors) : null;
+
+  const humanColor = explicitAiSet
+    ? (activeColors.includes(options.humanColor) && !explicitAiSet.has(options.humanColor)
+      ? options.humanColor
+      : (activeColors.find((c) => !explicitAiSet.has(c)) || activeColors[0]))
+    : (activeColors.includes(options.humanColor) ? options.humanColor : activeColors[0]);
 
   const useAi = mode === 'ai' || (mode === 'quick' && Boolean(options.quickWithBots));
 
@@ -42,7 +48,7 @@ export function createMatch(options = {}) {
   const tokens = {};
   for (const color of COLORS) {
     const active = activeColors.includes(color);
-    const isAi = active && useAi && color !== humanColor;
+    const isAi = active && (explicitAiSet ? explicitAiSet.has(color) : (useAi && color !== humanColor));
     const customName = options.names?.[color]?.trim();
     players[color] = {
       color,
@@ -57,6 +63,7 @@ export function createMatch(options = {}) {
   return {
     matchId: options.matchId || `m_${Date.now().toString(36)}`,
     mode,
+    difficulty,
     playerCount: activeColors.length,
     activeColors,
     humanColor,
@@ -335,10 +342,23 @@ function advanceTurn(state, lastEvent) {
   };
 }
 
-export function chooseBestAiMove(state, color, roll) {
+export function chooseBestAiMove(state, color, roll, difficulty = state?.difficulty || 'smart') {
   const legal = getLegalMoves(state, color, roll);
   if (legal.length === 0) return null;
   if (legal.length === 1) return legal[0];
+
+  const isCasual = difficulty === 'easy' || difficulty === 'casual';
+  if (isCasual) {
+    const weighted = legal.map((m) => {
+      let s = Math.random() * 45;
+      if (m.captures.length > 0) s += 42;
+      if (m.kind === 'home') s += 40;
+      if (m.kind === 'unlock') s += 30;
+      return { m, s };
+    });
+    weighted.sort((a, b) => b.s - a.s);
+    return weighted[0].m;
+  }
 
   let best = legal[0];
   let bestScore = -Infinity;

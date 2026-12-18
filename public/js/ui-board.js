@@ -196,6 +196,25 @@ export function computeClusteredPositions(state, overrideItem = null) {
   return placed;
 }
 
+export function buildPawnEmblemHtml(pawnModel = 'classic') {
+  switch (pawnModel) {
+    case 'crown':
+      return '<svg class="token-emblem-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#facc15"/><path d="M5.2 15.8L4.8 8.8L9 12.1L12 6.8L15 12.1L19.2 8.8L18.8 15.8Z" fill="#78350f"/></svg>';
+    case 'star':
+      return '<svg class="token-emblem-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.8 14.9,8.7 21.4,9.6 16.7,14.2 17.8,20.7 12,17.6 6.2,20.7 7.3,14.2 2.6,9.6 9.1,8.7" fill="#fef08a" stroke="#713f12" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+    case 'shield':
+      return '<svg class="token-emblem-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2L19.2 6.6V12.2C19.2 16.8 15.9 20.1 12 21.4C8.1 20.1 4.8 16.8 4.8 12.2V6.6Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.4" stroke-linejoin="round"/><circle cx="12" cy="11.6" r="2.6" fill="#0f172a" opacity="0.65"/></svg>';
+    case 'gem':
+      return '<svg class="token-emblem-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.5 20.5,12 12,21.5 3.5,12" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.3" stroke-linejoin="round"/><polygon points="12,6.8 16.2,12 12,17.2 7.8,12" fill="#ffffff"/></svg>';
+    default:
+      return '<span class="token-cap"></span>';
+  }
+}
+
+export function buildPawnPreviewHtml(color = 'blue', pawnModel = 'classic') {
+  return `<span class="mini-pawn-preview token-${color} model-${pawnModel}">${buildPawnEmblemHtml(pawnModel)}</span>`;
+}
+
 export class LudoBoardUI {
   constructor(rootEl, handlers) {
     this.root = rootEl;
@@ -204,6 +223,7 @@ export class LudoBoardUI {
     this.diceEls = new Map();
     this.podEls = new Map();
     this.bubbleTimers = new Map();
+    this.currentPawnModel = 'classic';
     this.diceAnimTimer = null;
     this.rollingColor = null;
     this.burstTimer = null;
@@ -381,21 +401,22 @@ export class LudoBoardUI {
     `;
   }
 
-  ensureTokens(state, avatarDataUrl = null) {
+  ensureTokens(state, avatarDataUrl = null, pawnModel = 'classic') {
     this.tokensLayer.innerHTML = '';
     this.tokenEls.clear();
+    this.currentPawnModel = pawnModel || 'classic';
 
     for (const color of state.activeColors) {
       for (let i = 0; i < 4; i += 1) {
         const el = document.createElement('button');
         el.type = 'button';
-        el.className = `ludo-token token-${color}`;
+        el.className = `ludo-token token-${color} model-${this.currentPawnModel}`;
         el.dataset.color = color;
         el.dataset.idx = String(i);
         if (avatarDataUrl && color === state.humanColor) {
           el.innerHTML = `<img class="token-photo-cap" src="${avatarDataUrl}" alt="avatar" />`;
         } else {
-          el.innerHTML = '<span class="token-cap"></span>';
+          el.innerHTML = buildPawnEmblemHtml(this.currentPawnModel);
         }
         el.addEventListener('click', () => {
           this.handlers.onTokenClick(color, i);
@@ -412,6 +433,7 @@ export class LudoBoardUI {
       onlineMyColor = null,
       unreadChat = 0,
       avatarDataUrl = null,
+      pawnModel = 'classic',
       myMedia = { micOn: true, camOn: true },
       peerMedia = {},
       peerVideoMap = {},
@@ -421,8 +443,8 @@ export class LudoBoardUI {
     this.soundIcon.textContent = soundMuted ? '🔇' : '🔊';
     const currentColor = state.activeColors[state.currentIdx];
 
-    if (this.tokenEls.size !== state.activeColors.length * 4) {
-      this.ensureTokens(state, avatarDataUrl);
+    if (this.tokenEls.size !== state.activeColors.length * 4 || this.currentPawnModel !== pawnModel) {
+      this.ensureTokens(state, avatarDataUrl, pawnModel);
     }
 
     const isOnline = state.mode === 'online';

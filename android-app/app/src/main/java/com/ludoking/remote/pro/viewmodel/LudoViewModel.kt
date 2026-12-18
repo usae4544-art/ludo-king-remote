@@ -26,10 +26,12 @@ import com.ludoking.remote.pro.model.MatchState
 import com.ludoking.remote.pro.model.MoveKind
 import com.ludoking.remote.pro.model.OnlineMember
 import com.ludoking.remote.pro.model.OnlineRoomUiState
+import com.ludoking.remote.pro.model.PawnModel
 import com.ludoking.remote.pro.model.PeerMediaState
 import com.ludoking.remote.pro.model.PlayerColor
 import com.ludoking.remote.pro.model.PlayerProfile
 import com.ludoking.remote.pro.model.RemoteSyncState
+import com.ludoking.remote.pro.model.SeatRole
 import com.ludoking.remote.pro.model.TurnPhase
 import com.ludoking.remote.pro.network.AppUpdateInfo
 import com.ludoking.remote.pro.network.HybridRelayClient
@@ -61,16 +63,23 @@ enum class AppRoute {
 
 data class MatchSetupConfig(
     val mode: GameMode = GameMode.PASS_AND_PLAY,
-    val playerCount: Int = 3,
+    val playerCount: Int = 2,
     val difficulty: BotDifficulty = BotDifficulty.SMART,
     val humanColor: PlayerColor = PlayerColor.BLUE,
     val threeSixesRule: Boolean = true,
     val quickWithBots: Boolean = true,
+    val quickRules: Boolean = false,
+    val seatRoles: Map<PlayerColor, SeatRole> = mapOf(
+        PlayerColor.BLUE to SeatRole.HUMAN,
+        PlayerColor.RED to SeatRole.OFF,
+        PlayerColor.GREEN to SeatRole.AI,
+        PlayerColor.YELLOW to SeatRole.OFF
+    ),
     val names: Map<PlayerColor, String> = mapOf(
         PlayerColor.BLUE to "Player 1",
-        PlayerColor.RED to "Player 2",
-        PlayerColor.GREEN to "Player 3",
-        PlayerColor.YELLOW to "Player 4"
+        PlayerColor.RED to "Robo Red",
+        PlayerColor.GREEN to "Robo Green",
+        PlayerColor.YELLOW to "Robo Yellow"
     )
 )
 
@@ -328,6 +337,12 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(profile = next) }
     }
 
+    fun selectPawnModel(model: PawnModel) {
+        val next = _ui.value.profile.copy(selectedPawnModel = model)
+        store.saveProfile(next)
+        _ui.update { it.copy(profile = next) }
+    }
+
     fun toggleSound() {
         val next = _ui.value.profile.copy(soundEnabled = !_ui.value.profile.soundEnabled)
         sound.soundEnabled = next.soundEnabled
@@ -387,12 +402,139 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     // ================= SETUP & OFFLINE/ONLINE GAME FLOW =================
 
+    fun prepareSetupForMode(mode: GameMode, defaultCount: Int = 2) {
+        val profileName = _ui.value.profile.name.trim().ifEmpty { "You" }
+        _ui.update { cur ->
+            val withMode = applyPresetToConfig(
+                cfg = cur.setup.copy(mode = mode, quickRules = (mode == GameMode.QUICK_LUDO)),
+                count = defaultCount.coerceIn(2, 4),
+                humanDisplayName = profileName
+            )
+            cur.copy(setup = withMode)
+        }
+    }
+
+    fun selectSetupPreset(count: Int) {
+        val profileName = _ui.value.profile.name.trim().ifEmpty { "You" }
+        _ui.update { cur ->
+            cur.copy(setup = applyPresetToConfig(cur.setup, count.coerceIn(2, 4), profileName))
+        }
+    }
+
+    fun cycleSeatRole(color: PlayerColor) {
+        val profileName = _ui.value.profile.name.trim().ifEmpty { "You" }
+        _ui.update { cur ->
+            val cfg = cur.setup
+            val roles = cfg.seatRoles.toMutableMap()
+            val names = cfg.names.toMutableMap()
+            val currentRole = roles[color] ?: SeatRole.OFF
+            val allowAi = cfg.mode != GameMode.PASS_AND_PLAY || cfg.seatRoles.values.any { it == SeatRole.AI }
+
+            val candidateOrder = if (cfg.mode == GameMode.VS_COMPUTER || cfg.mode == GameMode.QUICK_LUDO || allowAi) {
+                listOf(SeatRole.HUMAN, SeatRole.AI, SeatRole.OFF)
+            } else {
+                listOf(SeatRole.HUMAN, SeatRole.OFF)
+            }
+
+            var nextRole = currentRole
+            val startIdx = candidateOrder.indexOf(currentRole).coerceAtLeast(0)
+            for (step in 1..candidateOrder.size) {
+                val cand = candidateOrder[(startIdx + step) % candidateOrder.size]
+                roles[color] = cand
+                val activeCount = PlayerColor.entries.count { (roles[it] ?: SeatRole.OFF) != SeatRole.OFF }
+                val humanCount = PlayerColor.entries.count { roles[it] == SeatRole.HUMAN }
+                if (activeCount >= 2 && humanCount >= 1) {
+                    nextRole = cand
+                    break
+                }
+            }
+            roles[color] = nextRole
+
+            // Update default placeholder label cleanly while preserving custom user-typed names
+            val curName = names[color].orEmpty().trim()
+            val isDefaultPlaceholder = curName.isEmpty() ||
+                curName == "You" ||
+                curName == profileName ||
+                curName.startsWith("Player ") ||
+                curName.startsWith("Robo ") ||
+                curName.startsWith("Bot ")
+            if (isDefaultPlaceholder) {
+                val totalHumans = roles.count { it.value == SeatRole.HUMAN }
+                val niceColor = color.title.lowercase().replaceFirstChar { it.uppercase() }
+                names[color] = when (nextRole) {
+                    SeatRole.HUMAN -> if (totalHumans == 1) profileName else "Player ${BoardGeometry.defaultActiveColors(4).indexOf(color) + 1}"
+                    SeatRole.AI -> "Robo $niceColor"
+                    SeatRole.OFF -> curName.ifEmpty { "Robo $niceColor" }
+                }
+            }
+
+            val orderedActive = BoardGeometry.defaultActiveColors(4).filter { (roles[it] ?: SeatRole.OFF) != SeatRole.OFF }
+            val safeHuman = orderedActive.firstOrNull { roles[it] == SeatRole.HUMAN } ?: cfg.humanColor
+            val hasAi = orderedActive.any { roles[it] == SeatRole.AI }
+            cur.copy(
+                setup = cfg.copy(
+                    seatRoles = roles,
+                    names = names,
+                    playerCount = orderedActive.size.coerceIn(2, 4),
+                    humanColor = safeHuman,
+                    quickWithBots = if (cfg.mode == GameMode.QUICK_LUDO) hasAi else cfg.quickWithBots
+                )
+            )
+        }
+    }
+
+    private fun applyPresetToConfig(
+        cfg: MatchSetupConfig,
+        count: Int,
+        humanDisplayName: String
+    ): MatchSetupConfig {
+        val activeColors = BoardGeometry.defaultActiveColors(count)
+        val useBots = cfg.mode == GameMode.VS_COMPUTER || (cfg.mode == GameMode.QUICK_LUDO && cfg.quickWithBots)
+        val primaryHuman = if (activeColors.contains(cfg.humanColor)) cfg.humanColor else activeColors.first()
+        val roles = mutableMapOf<PlayerColor, SeatRole>()
+        val names = cfg.names.toMutableMap()
+        var humanSlotNum = 1
+
+        for (color in BoardGeometry.defaultActiveColors(4)) {
+            val role = when {
+                !activeColors.contains(color) -> SeatRole.OFF
+                useBots && color != primaryHuman -> SeatRole.AI
+                else -> SeatRole.HUMAN
+            }
+            roles[color] = role
+            val curName = names[color].orEmpty().trim()
+            val isDefaultPlaceholder = curName.isEmpty() ||
+                curName == "You" ||
+                curName == humanDisplayName ||
+                curName.startsWith("Player ") ||
+                curName.startsWith("Robo ") ||
+                curName.startsWith("Bot ")
+            if (isDefaultPlaceholder && role != SeatRole.OFF) {
+                val niceColor = color.title.lowercase().replaceFirstChar { it.uppercase() }
+                names[color] = when (role) {
+                    SeatRole.HUMAN -> if (useBots || humanSlotNum == 1) humanDisplayName else "Player $humanSlotNum"
+                    SeatRole.AI -> "Robo $niceColor"
+                    SeatRole.OFF -> curName
+                }
+            }
+            if (role == SeatRole.HUMAN) humanSlotNum++
+        }
+        return cfg.copy(
+            playerCount = activeColors.size,
+            humanColor = primaryHuman,
+            seatRoles = roles,
+            names = names
+        )
+    }
+
     fun updateSetup(transform: (MatchSetupConfig) -> MatchSetupConfig) {
         _ui.update { cur ->
             val next = transform(cur.setup)
-            val validColors = BoardGeometry.defaultActiveColors(next.playerCount)
-            val safeHuman = if (validColors.contains(next.humanColor)) next.humanColor else validColors.first()
-            cur.copy(setup = next.copy(humanColor = safeHuman))
+            val orderedActive = BoardGeometry.defaultActiveColors(4).filter { (next.seatRoles[it] ?: SeatRole.OFF) != SeatRole.OFF }
+            val validColors = if (orderedActive.size >= 2) orderedActive else BoardGeometry.defaultActiveColors(next.playerCount)
+            val safeHuman = validColors.firstOrNull { next.seatRoles[it] == SeatRole.HUMAN }
+                ?: if (validColors.contains(next.humanColor)) next.humanColor else validColors.first()
+            cur.copy(setup = next.copy(playerCount = validColors.size, humanColor = safeHuman))
         }
     }
 
@@ -400,16 +542,21 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         turnJob?.cancel()
         leaveOnlineRoom()
         val cfg = setupOverride ?: _ui.value.setup
-        val activeColors = BoardGeometry.defaultActiveColors(cfg.playerCount)
+        val customActive = BoardGeometry.defaultActiveColors(4).filter { (cfg.seatRoles[it] ?: SeatRole.OFF) != SeatRole.OFF }
+        val activeColors = if (customActive.size >= 2) customActive else BoardGeometry.defaultActiveColors(cfg.playerCount)
+        val aiColors = activeColors.filter { cfg.seatRoles[it] == SeatRole.AI }.toSet()
+        val resolvedHuman = activeColors.firstOrNull { !aiColors.contains(it) } ?: cfg.humanColor
         val match = LudoEngine.createMatch(
-            playerCount = cfg.playerCount,
+            playerCount = activeColors.size,
             mode = cfg.mode,
             difficulty = cfg.difficulty,
             activeColors = activeColors,
-            humanColor = cfg.humanColor,
+            humanColor = resolvedHuman,
             customNames = cfg.names,
             threeSixesRule = cfg.threeSixesRule,
-            quickWithBots = cfg.quickWithBots
+            quickWithBots = aiColors.isNotEmpty() || cfg.quickWithBots,
+            aiColors = if (aiColors.isNotEmpty() || cfg.seatRoles.isNotEmpty()) aiColors else null,
+            quickRules = cfg.quickRules || cfg.mode == GameMode.QUICK_LUDO
         )
 
         _ui.update {

@@ -1,4 +1,11 @@
-import { COLORS, COLOR_META, getDefaultActiveColors, getTokenCoords } from './board.js';
+import {
+  COLORS,
+  COLOR_META,
+  PAWN_MODELS,
+  PAWN_MODEL_META,
+  getDefaultActiveColors,
+  getTokenCoords,
+} from './board.js';
 import {
   applyRemoteDiceOverride,
   chooseBestAiMove,
@@ -17,13 +24,14 @@ import {
 } from './relay.js';
 import { WebRtcMeshManager } from './rtc-mesh.js';
 import { sound, triggerHaptic } from './sound.js';
-import { LudoBoardUI } from './ui-board.js';
+import { LudoBoardUI, buildPawnPreviewHtml } from './ui-board.js';
 import { RemoteControllerUI } from './ui-remote.js';
 
 const STORAGE_HOST_CODE = 'ludo_king_host_code_v1';
 const STORAGE_LAST_REMOTE_CODE = 'ludo_king_last_remote_code_v1';
 const STORAGE_AVATAR_PHOTO = 'ludo_king_avatar_photo_v1';
 const STORAGE_PLAYER_NAME = 'ludo_king_player_name_v1';
+const STORAGE_PAWN_MODEL = 'ludo_king_pawn_model_v1';
 
 class LudoApp {
   constructor() {
@@ -32,19 +40,29 @@ class LudoApp {
 
     this.avatarDataUrl = this.loadAvatarPhoto();
     const savedName = this.loadSavedName();
+    const savedPawnModel = this.loadSavedPawnModel();
 
     this.lobbyConfig = {
-      mode: 'pass', // 'pass' | 'ai' | 'quick'
-      playerCount: 3,
+      mode: 'ai', // 'pass' | 'ai' | 'quick'
+      playerCount: 2,
+      difficulty: 'smart',
       humanColor: 'blue',
+      pawnModel: savedPawnModel,
       threeSixesRule: true,
       quickWithBots: true,
+      quickRules: false,
       theme: 'royal',
+      seatRoles: {
+        blue: 'human',
+        red: 'off',
+        green: 'ai',
+        yellow: 'off',
+      },
       names: {
-        blue: savedName || 'Player 1',
-        red: 'Player 2',
-        green: 'Player 3',
-        yellow: 'Player 4',
+        blue: savedName || 'You',
+        red: 'Robo Red',
+        green: 'Robo Green',
+        yellow: 'Robo Yellow',
       },
     };
 
@@ -149,6 +167,15 @@ class LudoApp {
     }
   }
 
+  loadSavedPawnModel() {
+    try {
+      const m = localStorage.getItem(STORAGE_PAWN_MODEL);
+      return PAWN_MODELS.includes(m) ? m : 'classic';
+    } catch {
+      return 'classic';
+    }
+  }
+
   loadAvatarPhoto() {
     try {
       return localStorage.getItem(STORAGE_AVATAR_PHOTO) || null;
@@ -203,8 +230,12 @@ class LudoApp {
     this.photoUploadInput = document.getElementById('inputAvatarPhoto');
     this.btnRemovePhoto = document.getElementById('btnRemovePhoto');
 
-    this.playerNameInputsWrap = document.getElementById('playerNamesGrid');
-    this.humanColorRow = document.getElementById('humanColorRow');
+    this.lobbySummaryBadge = document.getElementById('lobbySummaryBadge');
+    this.presetSectionLabel = document.getElementById('presetSectionLabel');
+    this.playerSeatsGrid = document.getElementById('playerSeatsGrid');
+    this.aiDifficultyRow = document.getElementById('aiDifficultyRow');
+    this.pawnModelsGrid = document.getElementById('pawnModelsGrid');
+    this.chkQuickRule = document.getElementById('chkQuickRule');
 
     this.pairingCodeDisplay = document.getElementById('pairingCodeDisplay');
     this.pairingStatusText = document.getElementById('pairingStatusText');
@@ -295,20 +326,34 @@ class LudoApp {
 
     document.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.lobbyConfig.mode = btn.dataset.mode;
+        const mode = btn.dataset.mode;
+        this.applyModePreset(mode, 2);
         this.renderLobby();
       });
     });
 
     document.querySelectorAll('[data-pcount]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.lobbyConfig.playerCount = Number(btn.dataset.pcount);
-        const active = getDefaultActiveColors(this.lobbyConfig.playerCount);
-        if (!active.includes(this.lobbyConfig.humanColor)) {
-          this.lobbyConfig.humanColor = active[0];
-        }
+        const cnt = Number(btn.dataset.pcount);
+        this.applyModePreset(this.lobbyConfig.mode, cnt);
         this.renderLobby();
       });
+    });
+
+    document.querySelectorAll('[data-diff]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.lobbyConfig.difficulty = btn.dataset.diff === 'easy' ? 'easy' : 'smart';
+        this.renderLobby();
+      });
+    });
+
+    this.chkQuickRule.checked = this.lobbyConfig.quickRules;
+    this.chkQuickRule.addEventListener('change', () => {
+      if (this.lobbyConfig.mode === 'quick') {
+        this.chkQuickRule.checked = true;
+        return;
+      }
+      this.lobbyConfig.quickRules = this.chkQuickRule.checked;
     });
 
     const threeSixToggle = document.getElementById('chkThreeSixes');
@@ -601,6 +646,83 @@ class LudoApp {
     this.showToast(text);
   }
 
+  applyModePreset(mode, count) {
+    this.lobbyConfig.mode = mode;
+    if (mode === 'quick') this.lobbyConfig.quickRules = true;
+    else if (mode === 'pass') this.lobbyConfig.quickRules = false;
+    this.chkQuickRule.checked = Boolean(this.lobbyConfig.quickRules || mode === 'quick');
+
+    const activeColors = getDefaultActiveColors(count);
+    const useBots = mode === 'ai' || (mode === 'quick' && this.lobbyConfig.quickWithBots);
+    const primaryHuman = activeColors.includes(this.lobbyConfig.humanColor)
+      ? this.lobbyConfig.humanColor
+      : activeColors[0];
+    const savedName = (this.loadSavedName() || '').trim() || 'You';
+    let humanNum = 1;
+
+    for (const c of getDefaultActiveColors(4)) {
+      const role = !activeColors.includes(c)
+        ? 'off'
+        : (useBots && c !== primaryHuman ? 'ai' : 'human');
+      this.lobbyConfig.seatRoles[c] = role;
+
+      const cur = (this.lobbyConfig.names[c] || '').trim();
+      const isDefault = !cur || cur === 'You' || cur === savedName
+        || cur.startsWith('Player ') || cur.startsWith('Robo ') || cur.startsWith('Bot ');
+      if (isDefault && role !== 'off') {
+        const nice = `${c[0].toUpperCase()}${c.slice(1)}`;
+        this.lobbyConfig.names[c] = role === 'human'
+          ? (useBots || humanNum === 1 ? savedName : `Player ${humanNum}`)
+          : `Robo ${nice}`;
+      }
+      if (role === 'human') humanNum += 1;
+    }
+
+    this.lobbyConfig.playerCount = activeColors.length;
+    this.lobbyConfig.humanColor = primaryHuman;
+  }
+
+  cycleSeatRole(color) {
+    const order = ['human', 'ai', 'off'];
+    const curRole = this.lobbyConfig.seatRoles[color] || 'off';
+    const startIdx = Math.max(0, order.indexOf(curRole));
+    let nextRole = curRole;
+
+    for (let step = 1; step <= order.length; step += 1) {
+      const cand = order[(startIdx + step) % order.length];
+      const tempRoles = { ...this.lobbyConfig.seatRoles, [color]: cand };
+      const activeCount = COLORS.filter((c) => (tempRoles[c] || 'off') !== 'off').length;
+      const humanCount = COLORS.filter((c) => tempRoles[c] === 'human').length;
+      if (activeCount >= 2 && humanCount >= 1) {
+        nextRole = cand;
+        break;
+      }
+    }
+
+    this.lobbyConfig.seatRoles[color] = nextRole;
+    const savedName = (this.loadSavedName() || '').trim() || 'You';
+    const cur = (this.lobbyConfig.names[color] || '').trim();
+    const isDefault = !cur || cur === 'You' || cur === savedName
+      || cur.startsWith('Player ') || cur.startsWith('Robo ') || cur.startsWith('Bot ');
+    if (isDefault) {
+      const nice = `${color[0].toUpperCase()}${color.slice(1)}`;
+      const humansNow = COLORS.filter((c) => this.lobbyConfig.seatRoles[c] === 'human').length;
+      if (nextRole === 'human') {
+        this.lobbyConfig.names[color] = humansNow === 1 ? savedName : `Player ${COLORS.indexOf(color) + 1}`;
+      } else if (nextRole === 'ai') {
+        this.lobbyConfig.names[color] = `Robo ${nice}`;
+      }
+    }
+
+    const active = getDefaultActiveColors(4).filter((c) => (this.lobbyConfig.seatRoles[c] || 'off') !== 'off');
+    this.lobbyConfig.playerCount = Math.max(2, active.length);
+    this.lobbyConfig.humanColor = active.find((c) => this.lobbyConfig.seatRoles[c] === 'human') || active[0];
+    if (this.lobbyConfig.mode === 'quick') {
+      this.lobbyConfig.quickWithBots = active.some((c) => this.lobbyConfig.seatRoles[c] === 'ai');
+    }
+    this.renderLobby();
+  }
+
   renderLobby() {
     this.lobbySoundBtn.textContent = this.soundMuted ? '🔇' : '🔊';
 
@@ -618,57 +740,94 @@ class LudoApp {
     document.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === this.lobbyConfig.mode);
     });
+
+    const activeSeats = getDefaultActiveColors(4).filter((c) => (this.lobbyConfig.seatRoles[c] || 'off') !== 'off');
+    const humanCount = activeSeats.filter((c) => this.lobbyConfig.seatRoles[c] === 'human').length;
+    const aiCount = activeSeats.filter((c) => this.lobbyConfig.seatRoles[c] === 'ai').length;
+    const isBotPresetMode = this.lobbyConfig.mode === 'ai' || (this.lobbyConfig.mode === 'quick' && aiCount > 0);
+
+    if (this.lobbySummaryBadge) {
+      this.lobbySummaryBadge.textContent = aiCount > 0
+        ? `${humanCount} User vs ${aiCount} Bot${aiCount > 1 ? 's' : ''}`
+        : `${humanCount} Friends Offline`;
+    }
+    if (this.presetSectionLabel) {
+      this.presetSectionLabel.textContent = this.lobbyConfig.mode === 'ai'
+        ? 'QUICK MATCH PRESET'
+        : 'PLAYER COUNT PRESET';
+    }
+
     document.querySelectorAll('[data-pcount]').forEach((btn) => {
-      btn.classList.toggle('active', Number(btn.dataset.pcount) === this.lobbyConfig.playerCount);
+      const cnt = Number(btn.dataset.pcount);
+      btn.classList.toggle('active', cnt === activeSeats.length);
+      btn.textContent = isBotPresetMode ? `1v${cnt - 1} Bot${cnt - 1 > 1 ? 's' : ''}` : `${cnt}P`;
     });
 
-    const activeColors = getDefaultActiveColors(this.lobbyConfig.playerCount);
-    const usesAi = this.lobbyConfig.mode === 'ai' || (this.lobbyConfig.mode === 'quick' && this.lobbyConfig.quickWithBots);
-    this.humanColorRow.classList.toggle('hidden', !usesAi);
-
-    const colorPickerEl = document.getElementById('humanColorChips');
-    colorPickerEl.innerHTML = activeColors.map((c) => `
-      <button
-        type="button"
-        class="color-chip chip-${c} ${this.lobbyConfig.humanColor === c ? 'active' : ''}"
-        data-hcolor="${c}"
-      >${COLOR_META[c].label}</button>
-    `).join('');
-    colorPickerEl.querySelectorAll('[data-hcolor]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.lobbyConfig.humanColor = btn.dataset.hcolor;
-        this.renderLobby();
-      });
+    this.aiDifficultyRow.classList.toggle('hidden', aiCount === 0);
+    document.querySelectorAll('[data-diff]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.diff === this.lobbyConfig.difficulty);
     });
 
-    this.playerNameInputsWrap.innerHTML = activeColors.map((c) => {
-      const isBot = usesAi && c !== this.lobbyConfig.humanColor;
+    // 2x2 Interactive Seat Cards (Red, Green, Blue, Yellow)
+    const seatOrder = ['red', 'green', 'blue', 'yellow'];
+    this.playerSeatsGrid.innerHTML = seatOrder.map((c) => {
+      const role = this.lobbyConfig.seatRoles[c] || 'off';
+      const isOff = role === 'off';
+      const isAi = role === 'ai';
+      const pillLabel = role === 'human' ? '👤 User' : role === 'ai' ? '🤖 Bot' : '✕ Off';
       const val = this.lobbyConfig.names[c] || '';
       return `
-        <div class="name-field field-${c}">
-          <span class="name-dot" style="background:${COLOR_META[c].hex}"></span>
-          <input
-            type="text"
-            maxlength="14"
-            data-name-color="${c}"
-            value="${this.escapeAttr(isBot ? `Bot ${COLOR_META[c].label}` : val)}"
-            ${isBot ? 'disabled' : ''}
-            placeholder="${COLOR_META[c].label}"
-          />
+        <div class="seat-card seat-${c} ${isOff ? 'is-off' : ''}">
+          <div class="seat-card-top">
+            <span class="seat-color-tag">
+              <span class="name-dot" style="background:${COLOR_META[c].hex}"></span>
+              ${COLOR_META[c].label}
+            </span>
+            <button type="button" class="seat-role-pill role-${role}" data-seat-role="${c}">${pillLabel}</button>
+          </div>
+          ${isOff
+            ? `<button type="button" class="seat-add-btn" data-seat-add="${c}">+ Add Player/Bot</button>`
+            : `<input type="text" class="seat-name-inp" maxlength="14" data-name-color="${c}" value="${this.escapeAttr(val)}" placeholder="${isAi ? 'Bot Name' : 'Player Name'}" />`
+          }
         </div>
       `;
     }).join('');
 
-    this.playerNameInputsWrap.querySelectorAll('[data-name-color]').forEach((inp) => {
+    this.playerSeatsGrid.querySelectorAll('[data-seat-role], [data-seat-add]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const col = btn.dataset.seatRole || btn.dataset.seatAdd;
+        if (col) this.cycleSeatRole(col);
+      });
+    });
+
+    this.playerSeatsGrid.querySelectorAll('[data-name-color]').forEach((inp) => {
       inp.addEventListener('input', () => {
         const c = inp.dataset.nameColor;
         this.lobbyConfig.names[c] = inp.value;
-        if (c === 'blue') {
+        if (c === this.lobbyConfig.humanColor) {
           try { localStorage.setItem(STORAGE_PLAYER_NAME, inp.value); } catch {}
         }
       });
     });
 
+    // 5 Goti Model Selector Cards
+    const previewColor = activeSeats.find((c) => this.lobbyConfig.seatRoles[c] === 'human') || 'blue';
+    this.pawnModelsGrid.innerHTML = PAWN_MODELS.map((model) => `
+      <button type="button" class="pawn-model-btn ${this.lobbyConfig.pawnModel === model ? 'active' : ''}" data-pawn-model="${model}">
+        ${buildPawnPreviewHtml(previewColor, model)}
+        <span class="pawn-model-lbl">${PAWN_MODEL_META[model].label}</span>
+      </button>
+    `).join('');
+
+    this.pawnModelsGrid.querySelectorAll('[data-pawn-model]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.lobbyConfig.pawnModel = btn.dataset.pawnModel;
+        try { localStorage.setItem(STORAGE_PAWN_MODEL, this.lobbyConfig.pawnModel); } catch {}
+        this.renderLobby();
+      });
+    });
+
+    this.chkQuickRule.checked = Boolean(this.lobbyConfig.quickRules || this.lobbyConfig.mode === 'quick');
     this.renderLobbyPairingChip();
   }
 
@@ -1595,6 +1754,7 @@ class LudoApp {
       onlineMyColor: this.matchState.mode === 'online' ? this.onlineState.myColor : null,
       unreadChat: this.onlineState.unreadChat,
       avatarDataUrl: this.avatarDataUrl,
+      pawnModel: this.lobbyConfig.pawnModel,
       myMedia: {
         micOn: this.onlineState.micEnabled,
         camOn: this.onlineState.camEnabled,
@@ -1612,18 +1772,25 @@ class LudoApp {
     this.legalMoves = [];
     this.leaveOnlineRoom();
 
-    const activeColors = getDefaultActiveColors(this.lobbyConfig.playerCount);
+    const customActive = getDefaultActiveColors(4).filter((c) => (this.lobbyConfig.seatRoles[c] || 'off') !== 'off');
+    const activeColors = customActive.length >= 2 ? customActive : getDefaultActiveColors(this.lobbyConfig.playerCount);
+    const aiColors = activeColors.filter((c) => this.lobbyConfig.seatRoles[c] === 'ai');
+    const resolvedHuman = activeColors.find((c) => !aiColors.includes(c)) || this.lobbyConfig.humanColor;
+
     this.matchState = createMatch({
       mode: this.lobbyConfig.mode,
-      playerCount: this.lobbyConfig.playerCount,
+      difficulty: this.lobbyConfig.difficulty,
+      playerCount: activeColors.length,
       activeColors,
-      humanColor: this.lobbyConfig.humanColor,
+      humanColor: resolvedHuman,
+      aiColors,
       threeSixesRule: this.lobbyConfig.threeSixesRule,
-      quickWithBots: this.lobbyConfig.quickWithBots,
+      quickWithBots: aiColors.length > 0 || this.lobbyConfig.quickWithBots,
+      quickRules: Boolean(this.lobbyConfig.quickRules || this.lobbyConfig.mode === 'quick'),
       names: this.lobbyConfig.names,
     });
 
-    this.boardUi.ensureTokens(this.matchState, this.avatarDataUrl);
+    this.boardUi.ensureTokens(this.matchState, this.avatarDataUrl, this.lobbyConfig.pawnModel);
     this.refreshBoardUi();
     this.switchView('board');
     this.broadcastHostState();
@@ -1695,7 +1862,7 @@ class LudoApp {
 
       const player = this.matchState.players[color];
       if (player.isAi) {
-        const pick = chooseBestAiMove(this.matchState, color, result.roll);
+        const pick = chooseBestAiMove(this.matchState, color, result.roll, this.lobbyConfig.difficulty);
         if (pick) {
           this.aiTimer = setTimeout(() => this.performAnimatedMove(color, pick), 420);
         }

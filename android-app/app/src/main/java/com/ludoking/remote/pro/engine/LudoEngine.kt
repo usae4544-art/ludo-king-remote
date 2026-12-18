@@ -38,6 +38,7 @@ object LudoEngine {
         difficulty: BotDifficulty = BotDifficulty.SMART,
         activeColors: List<PlayerColor>? = null,
         humanColor: PlayerColor = PlayerColor.BLUE,
+        aiColors: Set<PlayerColor>? = null,
         customNames: Map<PlayerColor, String> = emptyMap(),
         threeSixesRule: Boolean = true,
         quickWithBots: Boolean = false,
@@ -49,8 +50,14 @@ object LudoEngine {
         } else {
             BoardGeometry.defaultActiveColors(count)
         }
-        val actualHuman = if (orderedColors.contains(humanColor)) humanColor else orderedColors.first()
         val useAi = mode == GameMode.VS_COMPUTER || (mode == GameMode.QUICK_LUDO && quickWithBots)
+        val resolvedHuman = if (aiColors != null) {
+            orderedColors.firstOrNull { !aiColors.contains(it) } ?: orderedColors.first()
+        } else if (orderedColors.contains(humanColor)) {
+            humanColor
+        } else {
+            orderedColors.first()
+        }
         val isQuick = mode == GameMode.QUICK_LUDO || quickRules
 
         val seats = mutableMapOf<PlayerColor, PlayerSeat>()
@@ -58,7 +65,11 @@ object LudoEngine {
 
         for (color in PlayerColor.entries) {
             val active = orderedColors.contains(color)
-            val isAi = active && useAi && color != actualHuman
+            val isAi = when {
+                !active -> false
+                aiColors != null -> aiColors.contains(color)
+                else -> useAi && color != resolvedHuman
+            }
             val custom = customNames[color]?.trim().orEmpty()
             val seatName = when {
                 !active -> "Empty"
@@ -88,7 +99,7 @@ object LudoEngine {
             difficulty = difficulty,
             playerCount = orderedColors.size,
             activeColors = orderedColors,
-            humanColor = actualHuman,
+            humanColor = resolvedHuman,
             threeSixesRule = threeSixesRule,
             quickWinTargetCount = quickTarget,
             players = seats,

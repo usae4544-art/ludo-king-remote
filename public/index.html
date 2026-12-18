@@ -63,17 +63,20 @@
       </button>
 
       <main class="lobby-card anim-pop-4">
-        <div class="section-label">SELECT OFFLINE MODE</div>
+        <div class="lobby-card-top">
+          <div class="section-label">SELECT OFFLINE MODE</div>
+          <span class="lobby-summary-badge" id="lobbySummaryBadge">1 User vs 1 Bot</span>
+        </div>
         <div class="mode-grid three-cols">
-          <button type="button" class="mode-btn mode-pass active" data-mode="pass">
+          <button type="button" class="mode-btn mode-pass" data-mode="pass">
             <span class="mode-ico">👥</span>
             <span class="mode-name">Pass &amp; Play</span>
             <span class="mode-hint">2–4 Friends</span>
           </button>
-          <button type="button" class="mode-btn mode-ai" data-mode="ai">
+          <button type="button" class="mode-btn mode-ai active" data-mode="ai">
             <span class="mode-ico">🤖</span>
-            <span class="mode-name">Vs AI</span>
-            <span class="mode-hint">Smart Bots</span>
+            <span class="mode-name">Vs Computer</span>
+            <span class="mode-hint">1v1 &amp; Custom Bots</span>
           </button>
           <button type="button" class="mode-btn mode-quick" data-mode="quick">
             <span class="mode-ico">⚡</span>
@@ -82,13 +85,31 @@
           </button>
         </div>
 
-        <div class="section-label">PLAYERS &amp; THEME</div>
+        <div class="section-label" id="presetSectionLabel">QUICK MATCH PRESET</div>
         <div class="pcount-row">
-          <button type="button" class="pcount-btn" data-pcount="2">2P</button>
-          <button type="button" class="pcount-btn active" data-pcount="3">3P</button>
-          <button type="button" class="pcount-btn" data-pcount="4">4P</button>
+          <button type="button" class="pcount-btn active" data-pcount="2">1v1 Bot</button>
+          <button type="button" class="pcount-btn" data-pcount="3">1v2 Bots</button>
+          <button type="button" class="pcount-btn" data-pcount="4">1v3 Bots</button>
         </div>
 
+        <div class="lobby-card-top" style="margin-top:2px;">
+          <div class="section-label">CUSTOMIZE SEATS &amp; NAMES</div>
+          <span class="seat-hint-txt">Tap pill to switch User/Bot</span>
+        </div>
+        <div class="seat-cards-grid" id="playerSeatsGrid"></div>
+
+        <div id="aiDifficultyRow" class="ai-diff-wrap">
+          <div class="section-label">COMPUTER DIFFICULTY</div>
+          <div class="ai-diff-row">
+            <button type="button" class="diff-btn" data-diff="easy">😊 Casual</button>
+            <button type="button" class="diff-btn active" data-diff="smart">🧠 Pro Smart</button>
+          </div>
+        </div>
+
+        <div class="section-label">GOTI MODEL (PAWN DESIGN)</div>
+        <div class="pawn-models-grid" id="pawnModelsGrid"></div>
+
+        <div class="section-label">BOARD THEME</div>
         <div class="theme-chips-row">
           <button type="button" class="theme-chip active" data-theme="royal">Royal</button>
           <button type="button" class="theme-chip" data-theme="wood">Teak</button>
@@ -96,17 +117,16 @@
           <button type="button" class="theme-chip" data-theme="midnight">Night</button>
         </div>
 
-        <div id="humanColorRow" class="hidden">
-          <div class="section-label">YOUR COLOR</div>
-          <div class="color-chips-row" id="humanColorChips"></div>
+        <div class="rule-pills-grid">
+          <label class="rule-pill-toggle">
+            <input type="checkbox" id="chkQuickRule" />
+            <span>⚡ Quick 1-Pawn</span>
+          </label>
+          <label class="rule-pill-toggle">
+            <input type="checkbox" id="chkThreeSixes" checked />
+            <span>🎲 3-Sixes Cancel</span>
+          </label>
         </div>
-
-        <div class="names-grid" id="playerNamesGrid"></div>
-
-        <label class="rule-toggle">
-          <input type="checkbox" id="chkThreeSixes" checked />
-          <span>3 Consecutive Sixes Forfeit Rule</span>
-        </label>
 
         <button type="button" class="play-now-btn" id="btnStartMatch">
           ▶ PLAY LUDO
@@ -254,7 +274,7 @@
         <button type="button" class="modal-btn danger" id="btnSettingsLobby">🏠 Exit to Lobby</button>
         <button type="button" class="modal-btn secondary" id="btnCloseSettings">Resume Game</button>
       </div>
-      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.3.0</div>
+      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.4.0</div>
     </div>
   </div>
 

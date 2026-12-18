@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   HOME_STRETCH,
   OUTER_TRACK,
+  PAWN_MODELS,
   getOuterIndex,
   getTokenCoords,
   isSafeOuterIndex,
@@ -145,4 +146,30 @@ test('AI prefers capturing move over ordinary advance', () => {
   const pick = chooseBestAiMove(state, 'green', 2);
   assert.equal(pick.tokenIdx, 0);
   assert.equal(pick.captures.length, 1);
+});
+
+test('custom aiColors seat configuration, custom names, casual AI, and 5 pawn models work cleanly', () => {
+  assert.deepEqual(PAWN_MODELS, ['classic', 'crown', 'star', 'shield', 'gem']);
+
+  const match = createMatch({
+    mode: 'ai',
+    difficulty: 'easy',
+    activeColors: ['red', 'blue', 'yellow'],
+    aiColors: ['blue', 'yellow'],
+    names: { red: 'Aarav', blue: 'AlphaBot', yellow: 'BetaBot' },
+    quickRules: true,
+  });
+
+  assert.equal(match.difficulty, 'easy');
+  assert.equal(match.humanColor, 'red');
+  assert.equal(match.quickWinTargetCount, 1);
+  assert.equal(match.players.red.isAi, false);
+  assert.equal(match.players.red.name, 'Aarav');
+  assert.equal(match.players.blue.isAi, true);
+  assert.equal(match.players.blue.name, 'AlphaBot');
+  assert.equal(match.players.yellow.isAi, true);
+  assert.equal(match.players.yellow.name, 'BetaBot');
+
+  const casualMove = chooseBestAiMove(match, 'blue', 4, 'easy');
+  assert.ok(casualMove && casualMove.tokenIdx === 0);
 });

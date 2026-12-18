@@ -139,6 +139,20 @@ data class MatchState(
         get() = activeColors[currentIdx]
 }
 
+enum class SeatRole(val label: String) {
+    HUMAN("User"),
+    AI("Computer"),
+    OFF("Off")
+}
+
+enum class PawnModel(val title: String) {
+    CLASSIC("Classic"),
+    CROWN("Crown"),
+    STAR("Star"),
+    SHIELD("Knight"),
+    GEM("Diamond")
+}
+
 enum class CharacterStyle(val title: String, val emoji: String, val rimHex: Long, val bodyHex: Long) {
     ROYAL_KING("Royal King", "👑", 0xFFFACC15, 0xFF1D4ED8),
     GOLDEN_KNIGHT("Knight", "🛡️", 0xFFFDE047, 0xFF047857),
@@ -150,6 +164,7 @@ data class PlayerProfile(
     val name: String = "King",
     val avatarIndex: Int = 0,
     val characterStyle: CharacterStyle = CharacterStyle.ROYAL_KING,
+    val selectedPawnModel: PawnModel = PawnModel.CLASSIC,
     val hasCustomPhoto: Boolean = false,
     val wins: Int = 0,
     val gamesPlayed: Int = 0,

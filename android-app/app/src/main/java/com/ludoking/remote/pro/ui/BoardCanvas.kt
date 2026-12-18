@@ -61,6 +61,7 @@ import com.ludoking.remote.pro.engine.BoardPoint
 import com.ludoking.remote.pro.model.BoardTheme
 import com.ludoking.remote.pro.model.LegalMove
 import com.ludoking.remote.pro.model.MatchState
+import com.ludoking.remote.pro.model.PawnModel
 import com.ludoking.remote.pro.model.PlayerColor
 import com.ludoking.remote.pro.model.TurnPhase
 import com.ludoking.remote.pro.viewmodel.AnimatingPawn
@@ -93,6 +94,7 @@ fun LudoBoardCanvas(
     burst: BoardBurst?,
     avatarBitmap: ImageBitmap? = null,
     avatarColor: PlayerColor? = null,
+    pawnModel: PawnModel = PawnModel.CLASSIC,
     onPawnTapped: (PlayerColor, Int) -> Unit,
     modifier: Modifier = Modifier,
     readOnlyMirror: Boolean = false
@@ -185,7 +187,8 @@ fun LudoBoardCanvas(
                     movable = pawn.movable,
                     pulse = pulse,
                     photoBitmap = bmp,
-                    liftPx = hoverLift
+                    liftPx = hoverLift,
+                    pawnModel = pawnModel
                 )
             }
 
@@ -448,7 +451,8 @@ private fun DrawScope.drawGlossyPawn(
     movable: Boolean,
     pulse: Float,
     photoBitmap: ImageBitmap?,
-    liftPx: Float = 0f
+    liftPx: Float = 0f,
+    pawnModel: PawnModel = PawnModel.CLASSIC
 ) {
     // 3D Ground Drop Shadow (shifts slightly further away when lifted)
     drawCircle(
@@ -472,9 +476,19 @@ private fun DrawScope.drawGlossyPawn(
         )
     }
 
-    // 3D Base Pedestal Skirt Collar
+    // 3D Base Pedestal Skirt Collar (gold rim accent for Royal Crown / Prism Gem)
+    val baseRimLight = when (pawnModel) {
+        PawnModel.CROWN -> Color(0xFFFEF08A)
+        PawnModel.GEM -> Color(0xFFE0F2FE)
+        else -> Color.White
+    }
+    val baseRimDark = when (pawnModel) {
+        PawnModel.CROWN -> Color(0xFFD97706)
+        PawnModel.GEM -> Color(0xFF38BDF8)
+        else -> Color(0xFFCBD5E1)
+    }
     drawCircle(
-        brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1))),
+        brush = Brush.verticalGradient(listOf(baseRimLight, baseRimDark)),
         radius = radius * 1.02f,
         center = Offset(center.x, center.y + radius * 0.08f)
     )
@@ -485,8 +499,12 @@ private fun DrawScope.drawGlossyPawn(
         style = Stroke(width = radius * 0.10f)
     )
 
-    // White inner rim
-    drawCircle(color = Color.White, radius = radius * 0.94f, center = center)
+    // Inner rim
+    drawCircle(
+        color = if (pawnModel == PawnModel.CROWN) Color(0xFFFEF9C3) else Color.White,
+        radius = radius * 0.94f,
+        center = center
+    )
 
     // 3D metallic shaded pawn dome
     drawCircle(
@@ -518,17 +536,7 @@ private fun DrawScope.drawGlossyPawn(
             style = Stroke(width = 1.8f)
         )
     } else {
-        drawCircle(
-            color = Color.White.copy(alpha = 0.94f),
-            radius = radius * 0.40f,
-            center = center
-        )
-        drawCircle(
-            color = Color(color.darkHex).copy(alpha = 0.65f),
-            radius = radius * 0.40f,
-            center = center,
-            style = Stroke(width = 1.5f)
-        )
+        drawPawnModelEmblem(center = center, radius = radius, color = color, pawnModel = pawnModel)
     }
 
     // Top-left specular 3D glass arc highlight
@@ -541,6 +549,110 @@ private fun DrawScope.drawGlossyPawn(
         size = Size(radius * 1.44f, radius * 1.44f),
         style = Stroke(width = radius * 0.14f)
     )
+}
+
+private fun DrawScope.drawPawnModelEmblem(
+    center: Offset,
+    radius: Float,
+    color: PlayerColor,
+    pawnModel: PawnModel
+) {
+    val dark = Color(color.darkHex)
+    when (pawnModel) {
+        PawnModel.CLASSIC -> {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.94f),
+                radius = radius * 0.40f,
+                center = center
+            )
+            drawCircle(
+                color = dark.copy(alpha = 0.65f),
+                radius = radius * 0.40f,
+                center = center,
+                style = Stroke(width = 1.5f)
+            )
+        }
+
+        PawnModel.CROWN -> {
+            drawCircle(
+                color = Color(0xFFFACC15).copy(alpha = 0.95f),
+                radius = radius * 0.52f,
+                center = center
+            )
+            val cr = radius * 0.36f
+            val crownPath = Path().apply {
+                moveTo(center.x - cr, center.y + cr * 0.62f)
+                lineTo(center.x - cr * 1.05f, center.y - cr * 0.38f)
+                lineTo(center.x - cr * 0.42f, center.y + cr * 0.12f)
+                lineTo(center.x, center.y - cr * 0.78f)
+                lineTo(center.x + cr * 0.42f, center.y + cr * 0.12f)
+                lineTo(center.x + cr * 1.05f, center.y - cr * 0.38f)
+                lineTo(center.x + cr, center.y + cr * 0.62f)
+                close()
+            }
+            drawPath(crownPath, color = Color(0xFF78350F))
+        }
+
+        PawnModel.STAR -> {
+            val outer = radius * 0.52f
+            val inner = radius * 0.22f
+            val starPath = Path()
+            for (i in 0 until 10) {
+                val angle = -PI / 2.0 + i * PI / 5.0
+                val rad = if (i % 2 == 0) outer else inner
+                val px = center.x + (cos(angle) * rad).toFloat()
+                val py = center.y + (sin(angle) * rad).toFloat()
+                if (i == 0) starPath.moveTo(px, py) else starPath.lineTo(px, py)
+            }
+            starPath.close()
+            drawPath(starPath, color = Color(0xFFFEF08A))
+            drawPath(starPath, color = dark.copy(alpha = 0.65f), style = Stroke(width = 1.4f, join = StrokeJoin.Round))
+        }
+
+        PawnModel.SHIELD -> {
+            val sr = radius * 0.46f
+            val shieldPath = Path().apply {
+                moveTo(center.x, center.y - sr)
+                lineTo(center.x + sr * 0.88f, center.y - sr * 0.52f)
+                lineTo(center.x + sr * 0.76f, center.y + sr * 0.26f)
+                lineTo(center.x, center.y + sr * 0.96f)
+                lineTo(center.x - sr * 0.76f, center.y + sr * 0.26f)
+                lineTo(center.x - sr * 0.88f, center.y - sr * 0.52f)
+                close()
+            }
+            drawPath(shieldPath, color = Color.White.copy(alpha = 0.94f))
+            drawPath(shieldPath, color = dark.copy(alpha = 0.78f), style = Stroke(width = 1.5f, join = StrokeJoin.Round))
+            drawCircle(color = Color(color.primaryHex), radius = radius * 0.14f, center = center)
+        }
+
+        PawnModel.GEM -> {
+            val gr = radius * 0.50f
+            val gemPath = Path().apply {
+                moveTo(center.x, center.y - gr)
+                lineTo(center.x + gr * 0.84f, center.y)
+                lineTo(center.x, center.y + gr)
+                lineTo(center.x - gr * 0.84f, center.y)
+                close()
+            }
+            drawPath(
+                gemPath,
+                brush = Brush.linearGradient(
+                    listOf(Color.White, Color(0xFFBAE6FD)),
+                    start = Offset(center.x - gr, center.y - gr),
+                    end = Offset(center.x + gr, center.y + gr)
+                )
+            )
+            drawPath(gemPath, color = dark.copy(alpha = 0.68f), style = Stroke(width = 1.4f, join = StrokeJoin.Round))
+            val innerGem = Path().apply {
+                moveTo(center.x, center.y - gr * 0.45f)
+                lineTo(center.x + gr * 0.38f, center.y)
+                lineTo(center.x, center.y + gr * 0.45f)
+                lineTo(center.x - gr * 0.38f, center.y)
+                close()
+            }
+            drawPath(innerGem, color = Color.White.copy(alpha = 0.85f))
+        }
+    }
 }
 
 private fun computePlacedPawns(
@@ -837,5 +949,26 @@ fun LudoDiceBox(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun PawnPreviewBadge(
+    color: PlayerColor,
+    model: PawnModel,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val radius = size.minDimension * 0.40f
+        drawGlossyPawn(
+            center = Offset(size.width / 2f, size.height / 2f - radius * 0.04f),
+            radius = radius,
+            color = color,
+            movable = false,
+            pulse = 1f,
+            photoBitmap = null,
+            liftPx = 0f,
+            pawnModel = model
+        )
     }
 }
