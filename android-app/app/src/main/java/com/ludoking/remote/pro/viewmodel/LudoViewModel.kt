@@ -920,6 +920,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 onlineRelay?.send(
                     MatchJsonCodec.encodeOnlineLobby(oui.roomCode, oui.targetPlayerCount, oui.quickMode, oui.members)
                 )
+                broadcastMyMediaState()
+                ensureRtcMeshActive()
                 _ui.value.match?.let { m ->
                     if (m.mode == GameMode.ONLINE_ROOM) {
                         onlineRelay?.send(MatchJsonCodec.encodeOnlineMatch(m))
@@ -950,6 +952,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             onlineRelay?.send(
                 MatchJsonCodec.encodeOnlineLobby(oui.roomCode, oui.targetPlayerCount, oui.quickMode, updatedMembers)
             )
+            broadcastMyMediaState()
+            ensureRtcMeshActive()
             return
         }
 
@@ -965,7 +969,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             val col = PlayerColor.fromKey(msg.optString("color")) ?: return
             val micOn = msg.optBoolean("micOn", true)
             val camOn = msg.optBoolean("camOn", true)
-            updatePeerMedia(col, micOn, camOn)
+            if (col != _ui.value.onlineUi.myColor) {
+                updatePeerMedia(col, micOn, camOn)
+            }
             onlineRelay?.send(msg)
             return
         }
@@ -1028,6 +1034,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
+            ensureRtcMeshActive()
             return
         }
 
@@ -1040,7 +1047,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             val col = PlayerColor.fromKey(msg.optString("color")) ?: return
             val micOn = msg.optBoolean("micOn", true)
             val camOn = msg.optBoolean("camOn", true)
-            updatePeerMedia(col, micOn, camOn)
+            if (col != _ui.value.onlineUi.myColor) {
+                updatePeerMedia(col, micOn, camOn)
+            }
             return
         }
 
@@ -1142,7 +1151,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
         }
-        if (_ui.value.match?.mode == GameMode.ONLINE_ROOM) {
+        if (_ui.value.onlineUi.inRoom || _ui.value.match?.mode == GameMode.ONLINE_ROOM) {
             ensureRtcMeshActive()
             broadcastMyMediaState()
         }

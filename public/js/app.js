@@ -15,6 +15,7 @@ import {
   generatePairingCode,
   normalizePairingCode,
 } from './relay.js';
+import { WebRtcMeshManager } from './rtc-mesh.js';
 import { sound, triggerHaptic } from './sound.js';
 import { LudoBoardUI } from './ui-board.js';
 import { RemoteControllerUI } from './ui-remote.js';
@@ -69,6 +70,7 @@ class LudoApp {
     this.onlineJoinTimer = null;
     this.onlineConnectTimeout = null;
     this.seenChatIds = new Set();
+    this.peerVideoEls = new Map();
     this.onlineState = {
       tab: 'create', // 'create' | 'join'
       isHost: true,
@@ -86,7 +88,49 @@ class LudoApp {
       chatMessages: [],
       unreadChat: 0,
       chatOpen: false,
+      micEnabled: true,
+      camEnabled: true,
+      frontCamera: true,
+      hasMic: false,
+      hasCam: false,
+      peerMedia: {},
+      audioBlocked: false,
+      zoomColor: null,
     };
+
+    this.rtcMesh = new WebRtcMeshManager({
+      onSignalOut: (toPeerId, signalKind, payload) => {
+        if (!this.onlineRelay) return;
+        this.onlineRelay.send({
+          type: 'RTC_SIGNAL',
+          fromPeerId: this.onlineRelay.selfId,
+          toPeerId,
+          signalKind,
+          payload,
+        });
+      },
+      onLocalStream: (stream, status) => {
+        const selfId = this.onlineRelay?.selfId;
+        if (selfId) {
+          this.syncPeerVideoEl(selfId, stream, true);
+        }
+        this.applyLocalMediaStatus(status);
+      },
+      onRemoteStream: (peerId, stream) => {
+        this.syncPeerVideoEl(peerId, stream, false);
+        if (this.view === 'online') this.renderOnlineLobby();
+        if (this.view === 'board' && this.matchState?.mode === 'online') this.refreshBoardUi();
+        if (!this.modalVideoZoom.classList.contains('hidden')) this.renderVideoZoomModal();
+      },
+      onMediaStatus: (status) => {
+        this.applyLocalMediaStatus(status);
+      },
+      onAudioBlockedChange: (blocked) => {
+        this.onlineState.audioBlocked = Boolean(blocked);
+        if (this.view === 'online') this.renderOnlineLobby();
+        if (this.view === 'board' && this.matchState?.mode === 'online') this.refreshBoardUi();
+      },
+    });
 
     this.cacheDom();
     this.initSubViews();
@@ -142,6 +186,12 @@ class LudoApp {
     this.modalPairing = document.getElementById('modalPairing');
     this.modalWinner = document.getElementById('modalWinner');
     this.modalChat = document.getElementById('modalChat');
+    this.modalVideoZoom = document.getElementById('modalVideoZoom');
+    this.videoZoomStage = document.getElementById('videoZoomStage');
+    this.videoZoomTitle = document.getElementById('videoZoomTitle');
+    this.videoZoomStatus = document.getElementById('videoZoomStatus');
+    this.rtcAudioSinks = document.getElementById('rtcAudioSinks');
+    this.rtcMesh.setAudioSinkRoot(this.rtcAudioSinks);
 
     this.lobbySoundBtn = document.getElementById('btnLobbySound');
     this.lobbyCodeValue = document.getElementById('lobbyCodeValue');
@@ -174,6 +224,10 @@ class LudoApp {
     this.onlineMembersList = document.getElementById('onlineMembersList');
     this.onlineStatusMsgEl = document.getElementById('onlineLobbyStatus');
     this.btnOnlineStartMatch = document.getElementById('btnOnlineStartMatch');
+    this.btnOnlineLobbyMic = document.getElementById('btnOnlineLobbyMic');
+    this.btnOnlineLobbyCam = document.getElementById('btnOnlineLobbyCam');
+    this.btnOnlineLobbyFlip = document.getElementById('btnOnlineLobbyFlip');
+    this.btnOnlineLobbyAudioUnlock = document.getElementById('btnOnlineLobbyAudioUnlock');
 
     // Chat Modal
     this.chatLogEl = document.getElementById('chatMessagesList');
@@ -189,6 +243,11 @@ class LudoApp {
       onOpenPairing: () => this.openPairingModal(),
       onQuickChat: (txt) => this.sendOnlineChat(txt),
       onOpenChat: () => this.openChatModal(),
+      onToggleMic: () => this.toggleOnlineMic(),
+      onToggleCam: () => this.toggleOnlineCam(),
+      onFlipCam: () => this.flipOnlineCam(),
+      onUnlockAudio: () => this.unlockOnlineAudio(),
+      onInspectPeerVideo: (color) => this.openVideoZoomForColor(color),
     });
 
     this.remoteUi = new RemoteControllerUI(this.screenRemote, {
@@ -332,9 +391,28 @@ class LudoApp {
     document.getElementById('btnOnlineLobbyChat').addEventListener('click', () => {
       this.openChatModal();
     });
+    this.btnOnlineLobbyMic.addEventListener('click', () => this.toggleOnlineMic());
+    this.btnOnlineLobbyCam.addEventListener('click', () => this.toggleOnlineCam());
+    this.btnOnlineLobbyFlip.addEventListener('click', () => this.flipOnlineCam());
+    this.btnOnlineLobbyAudioUnlock.addEventListener('click', () => this.unlockOnlineAudio());
     this.btnOnlineStartMatch.addEventListener('click', () => {
       this.startOnlineMatch();
     });
+
+    // Video zoom spotlight modal
+    document.getElementById('btnCloseVideoZoom').addEventListener('click', () => {
+      this.closeVideoZoomModal();
+    });
+    this.modalVideoZoom.addEventListener('click', (e) => {
+      if (e.target === this.modalVideoZoom) this.closeVideoZoomModal();
+    });
+
+    // Auto-unlock WebRTC audio on any tap inside active online session
+    document.addEventListener('pointerdown', () => {
+      if (this.onlineState.inRoom && this.onlineState.audioBlocked) {
+        this.rtcMesh.unlockAudioPlayback();
+      }
+    }, { passive: true });
 
     // Chat modal
     document.getElementById('btnCloseChat').addEventListener('click', () => {
@@ -653,13 +731,8 @@ class LudoApp {
       this.onlineCodeShow.textContent = formatPairingCode(os.roomCode);
       this.onlineInviteUrlEl.textContent = this.getInviteUrl();
       this.onlineStatusMsgEl.textContent = os.statusMsg;
-      this.onlineMembersList.innerHTML = os.members.map((m) => `
-        <div class="online-member-row">
-          <span class="name-dot" style="background:${COLOR_META[m.color]?.hex || '#fff'}"></span>
-          <span class="om-name">${this.escapeAttr(m.name)}</span>
-          <span class="om-tag">${m.color.toUpperCase()}${m.isHost ? ' • HOST' : ''}</span>
-        </div>
-      `).join('');
+      this.renderOnlineMembersList();
+      this.renderOnlineLobbyControls();
       this.btnOnlineStartMatch.classList.toggle('hidden', !os.isHost);
       this.btnOnlineStartMatch.disabled = os.members.length < 2;
       this.btnOnlineStartMatch.textContent = os.members.length >= 2
@@ -670,6 +743,272 @@ class LudoApp {
       const joinBtn = document.getElementById('btnJoinOnlineRoom');
       joinBtn.disabled = os.connecting;
       joinBtn.textContent = os.connecting ? 'JOINING ROOM...' : 'JOIN & PLAY';
+    }
+  }
+
+  renderOnlineMembersList() {
+    const os = this.onlineState;
+    const selfId = this.onlineRelay?.selfId || '';
+    const existingRows = new Map();
+    this.onlineMembersList.querySelectorAll('[data-member-peer]').forEach((row) => {
+      existingRows.set(row.dataset.memberPeer, row);
+    });
+
+    const keepIds = new Set(os.members.map((m) => m.peerId));
+    for (const [pid, row] of existingRows.entries()) {
+      if (!keepIds.has(pid)) row.remove();
+    }
+
+    os.members.forEach((m) => {
+      let row = existingRows.get(m.peerId);
+      if (!row) {
+        row = document.createElement('div');
+        row.className = 'online-member-row';
+        row.dataset.memberPeer = m.peerId;
+        row.innerHTML = `
+          <div class="om-media-pip" title="Tap to zoom video"></div>
+          <div class="om-info">
+            <div class="om-name"></div>
+            <div class="om-tag"></div>
+          </div>
+          <div class="om-av-badges"></div>
+        `;
+        row.querySelector('.om-media-pip').addEventListener('click', () => {
+          this.openVideoZoomForColor(row.dataset.memberColor);
+        });
+      }
+      row.dataset.memberColor = m.color;
+      this.onlineMembersList.appendChild(row);
+
+      const isSelf = m.peerId === selfId || m.color === os.myColor;
+      const media = isSelf
+        ? { micOn: os.micEnabled, camOn: os.camEnabled }
+        : (os.peerMedia[m.color] || { micOn: true, camOn: true });
+
+      const nameEl = row.querySelector('.om-name');
+      const tagEl = row.querySelector('.om-tag');
+      const badgesEl = row.querySelector('.om-av-badges');
+      const pipEl = row.querySelector('.om-media-pip');
+
+      nameEl.textContent = m.name;
+      tagEl.innerHTML = `<span class="name-dot inline-dot" style="background:${COLOR_META[m.color]?.hex || '#fff'}"></span> ${m.color.toUpperCase()}${m.isHost ? ' • HOST' : isSelf ? ' • YOU' : ''}`;
+      badgesEl.textContent = `${media.micOn ? '🎤' : '🔇'} ${media.camOn ? '📹' : '🚫'}`;
+
+      const vidEl = media.camOn ? this.getLiveVideoElForPeer(m.peerId) : null;
+      pipEl.style.borderColor = COLOR_META[m.color]?.hex || '#fff';
+      if (vidEl) {
+        if (pipEl.firstElementChild !== vidEl) {
+          pipEl.innerHTML = '';
+          pipEl.appendChild(vidEl);
+        }
+        if (vidEl.paused) vidEl.play?.().catch(() => {});
+      } else if (isSelf && this.avatarDataUrl) {
+        if (!pipEl.firstElementChild || pipEl.firstElementChild.tagName !== 'IMG') {
+          pipEl.innerHTML = `<img src="${this.avatarDataUrl}" class="om-pip-img" alt="avatar" />`;
+        }
+      } else {
+        const ch = (m.name || m.color || '?')[0].toUpperCase();
+        if (pipEl.childElementCount > 0 || pipEl.textContent !== ch) {
+          pipEl.textContent = ch;
+        }
+      }
+    });
+  }
+
+  renderOnlineLobbyControls() {
+    const os = this.onlineState;
+    if (this.btnOnlineLobbyMic) {
+      this.btnOnlineLobbyMic.textContent = os.micEnabled ? '🎤 Mic ON' : '🔇 Mic OFF';
+      this.btnOnlineLobbyMic.classList.toggle('on', os.micEnabled);
+      this.btnOnlineLobbyMic.classList.toggle('off', !os.micEnabled);
+    }
+    if (this.btnOnlineLobbyCam) {
+      this.btnOnlineLobbyCam.textContent = os.camEnabled ? '📷 Cam ON' : '🚫 Cam OFF';
+      this.btnOnlineLobbyCam.classList.toggle('on', os.camEnabled);
+      this.btnOnlineLobbyCam.classList.toggle('off', !os.camEnabled);
+    }
+    if (this.btnOnlineLobbyFlip) {
+      this.btnOnlineLobbyFlip.disabled = !os.camEnabled;
+      this.btnOnlineLobbyFlip.classList.toggle('dimmed', !os.camEnabled);
+    }
+    if (this.btnOnlineLobbyAudioUnlock) {
+      this.btnOnlineLobbyAudioUnlock.classList.toggle('hidden', !os.audioBlocked);
+    }
+  }
+
+  syncPeerVideoEl(peerId, stream, isSelf) {
+    if (!peerId) return;
+    let vidEl = this.peerVideoEls.get(peerId);
+    if (!vidEl) {
+      vidEl = document.createElement('video');
+      vidEl.autoplay = true;
+      vidEl.playsInline = true;
+      vidEl.muted = true; // Remote audio is always played cleanly through persistent #rtcAudioSinks
+      vidEl.className = 'pip-video-el';
+      this.peerVideoEls.set(peerId, vidEl);
+    }
+    vidEl.classList.toggle('cam-mirror', Boolean(isSelf && this.onlineState.frontCamera));
+    vidEl.srcObject = stream || null;
+    if (stream && vidEl.paused) {
+      vidEl.play?.().catch(() => {});
+    }
+  }
+
+  getLiveVideoElForPeer(peerId) {
+    const vidEl = this.peerVideoEls.get(peerId);
+    if (!vidEl || !vidEl.srcObject) return null;
+    const tracks = vidEl.srcObject.getVideoTracks?.() || [];
+    if (!tracks.some((t) => t.readyState === 'live')) return null;
+    return vidEl;
+  }
+
+  buildPeerVideoMap() {
+    const map = {};
+    for (const m of this.onlineState.members) {
+      const v = this.getLiveVideoElForPeer(m.peerId);
+      if (v) map[m.color] = v;
+    }
+    return map;
+  }
+
+  async startLocalMediaPrompt() {
+    sound.unlock?.();
+    const res = await this.rtcMesh.acquireLocalMedia({
+      wantMic: this.onlineState.micEnabled,
+      wantCam: this.onlineState.camEnabled,
+    });
+    if (!res.hasMic && !res.hasCam && res.error) {
+      this.showToast('Camera/Mic allow nahi hai — aap abhi bhi dost ki voice aur video dekh/sun sakte hain.');
+    } else if (res.hasMic && !res.hasCam && this.onlineState.camEnabled) {
+      this.showToast('Mic ON ✓ (Camera nahi mila ya permission off hai)');
+    }
+  }
+
+  applyLocalMediaStatus(status = {}) {
+    const os = this.onlineState;
+    os.hasMic = Boolean(status.hasMic);
+    os.hasCam = Boolean(status.hasCam);
+    os.micEnabled = Boolean(status.micOn);
+    os.camEnabled = Boolean(status.camOn);
+    if (status.facingMode) {
+      os.frontCamera = status.facingMode === 'user';
+    }
+    const selfId = this.onlineRelay?.selfId;
+    if (selfId) {
+      const selfVid = this.peerVideoEls.get(selfId);
+      if (selfVid) selfVid.classList.toggle('cam-mirror', Boolean(os.frontCamera));
+    }
+    this.broadcastMyMediaState();
+    if (this.view === 'online') this.renderOnlineLobby();
+    if (this.view === 'board' && this.matchState?.mode === 'online') this.refreshBoardUi();
+    if (!this.modalVideoZoom.classList.contains('hidden')) this.renderVideoZoomModal();
+  }
+
+  async toggleOnlineMic() {
+    sound.unlock?.();
+    this.rtcMesh.unlockAudioPlayback();
+    triggerHaptic(12);
+    const want = !this.onlineState.micEnabled;
+    const st = await this.rtcMesh.setMicEnabled(want);
+    if (want && !st.hasMic) {
+      this.showToast('Mic permission allow karein browser settings se');
+    }
+  }
+
+  async toggleOnlineCam() {
+    sound.unlock?.();
+    this.rtcMesh.unlockAudioPlayback();
+    triggerHaptic(12);
+    const want = !this.onlineState.camEnabled;
+    const st = await this.rtcMesh.setCamEnabled(want);
+    if (want && !st.hasCam) {
+      this.showToast('Camera permission allow karein browser settings se');
+    }
+  }
+
+  async flipOnlineCam() {
+    triggerHaptic(10);
+    await this.rtcMesh.flipCamera();
+  }
+
+  unlockOnlineAudio() {
+    sound.unlock?.();
+    this.rtcMesh.unlockAudioPlayback();
+    this.showToast('Friend Voice Enabled ✓');
+  }
+
+  broadcastMyMediaState() {
+    if (!this.onlineRelay || !this.onlineState.inRoom) return;
+    this.onlineRelay.send({
+      type: 'ONLINE_MEDIA_STATE',
+      color: this.onlineState.myColor,
+      peerId: this.onlineRelay.selfId,
+      micOn: this.onlineState.micEnabled,
+      camOn: this.onlineState.camEnabled,
+    });
+  }
+
+  ensureOnlineRtcActive() {
+    if (!this.onlineRelay || !this.onlineState.inRoom) return;
+    const peerIds = this.onlineState.members.map((m) => m.peerId).filter(Boolean);
+    if (peerIds.length < 2) return;
+    this.rtcMesh.start({
+      selfPeerId: this.onlineRelay.selfId,
+      peerIds,
+      micOn: this.onlineState.micEnabled,
+      camOn: this.onlineState.camEnabled,
+    });
+  }
+
+  openVideoZoomForColor(color) {
+    if (!this.onlineState.inRoom && this.matchState?.mode !== 'online') return;
+    if (!color) return;
+    this.onlineState.zoomColor = color;
+    this.renderVideoZoomModal();
+    this.modalVideoZoom.classList.remove('hidden');
+  }
+
+  closeVideoZoomModal() {
+    this.onlineState.zoomColor = null;
+    this.videoZoomStage.innerHTML = '';
+    this.modalVideoZoom.classList.add('hidden');
+  }
+
+  renderVideoZoomModal() {
+    const color = this.onlineState.zoomColor;
+    if (!color) return;
+    const member = this.onlineState.members.find((m) => m.color === color);
+    if (!member) return;
+    const selfId = this.onlineRelay?.selfId || '';
+    const isSelf = member.peerId === selfId || member.color === this.onlineState.myColor;
+    const media = isSelf
+      ? { micOn: this.onlineState.micEnabled, camOn: this.onlineState.camEnabled }
+      : (this.onlineState.peerMedia[color] || { micOn: true, camOn: true });
+
+    this.videoZoomTitle.textContent = `📹 ${member.name} (${color.toUpperCase()})`;
+    this.videoZoomStatus.textContent = `${media.micOn ? '🎤 Voice ON' : '🔇 Mic Muted'} • ${media.camOn ? '📷 Camera ON' : '🚫 Camera OFF'}`;
+
+    const stream = isSelf
+      ? this.rtcMesh.getLocalPreviewStream()
+      : this.rtcMesh.getRemoteStream(member.peerId);
+    const hasLiveVid = media.camOn && stream && (stream.getVideoTracks?.() || []).some((t) => t.readyState === 'live');
+
+    if (hasLiveVid) {
+      let vid = this.videoZoomStage.querySelector('video');
+      if (!vid) {
+        vid = document.createElement('video');
+        vid.autoplay = true;
+        vid.playsInline = true;
+        vid.muted = true;
+        vid.className = 'video-zoom-player';
+        this.videoZoomStage.innerHTML = '';
+        this.videoZoomStage.appendChild(vid);
+      }
+      vid.classList.toggle('cam-mirror', Boolean(isSelf && this.onlineState.frontCamera));
+      if (vid.srcObject !== stream) vid.srcObject = stream;
+      if (vid.paused) vid.play?.().catch(() => {});
+    } else {
+      this.videoZoomStage.innerHTML = `<div class="video-zoom-fallback" style="background:${COLOR_META[color]?.hex || '#1e40af'}"><span>${this.escapeAttr(member.name[0]?.toUpperCase() || '?')}</span></div>`;
     }
   }
 
@@ -705,8 +1044,12 @@ class LudoApp {
       errorMsg: '',
       chatMessages: [],
       unreadChat: 0,
+      micEnabled: true,
+      camEnabled: true,
+      peerMedia: {},
     });
 
+    this.startLocalMediaPrompt();
     this.broadcastOnlineLobby();
     this.renderOnlineLobby();
   }
@@ -725,6 +1068,9 @@ class LudoApp {
     this.onlineState.connecting = true;
     this.onlineState.inRoom = false;
     this.onlineState.errorMsg = '';
+    this.onlineState.micEnabled = true;
+    this.onlineState.camEnabled = true;
+    this.onlineState.peerMedia = {};
     this.renderOnlineLobby();
 
     const relay = createRelayClient({
@@ -739,6 +1085,7 @@ class LudoApp {
       onMessage: (msg) => this.handleOnlineGuestMsg(msg),
     });
     this.onlineRelay = relay;
+    this.startLocalMediaPrompt();
 
     relay.send({ type: 'ONLINE_JOIN', name: myName });
     this.onlineJoinTimer = setInterval(() => {
@@ -773,6 +1120,8 @@ class LudoApp {
       const existing = this.onlineState.members.find((m) => m.peerId === senderId);
       if (existing) {
         this.broadcastOnlineLobby();
+        this.broadcastMyMediaState();
+        this.ensureOnlineRtcActive();
         if (this.matchState?.mode === 'online') this.broadcastOnlineMatch();
         return;
       }
@@ -788,6 +1137,8 @@ class LudoApp {
       ];
       this.onlineState.statusMsg = `${guestName} (${freeColor.toUpperCase()}) joined!`;
       this.broadcastOnlineLobby();
+      this.broadcastMyMediaState();
+      this.ensureOnlineRtcActive();
       this.renderOnlineLobby();
       return;
     }
@@ -795,6 +1146,35 @@ class LudoApp {
     if (msg.type === 'ONLINE_CHAT') {
       this.handleIncomingChat(msg);
       this.onlineRelay?.send(msg);
+      return;
+    }
+
+    if (msg.type === 'ONLINE_MEDIA_STATE') {
+      const color = msg.color;
+      if (COLORS.includes(color) && color !== this.onlineState.myColor) {
+        this.onlineState.peerMedia[color] = {
+          micOn: msg.micOn !== false,
+          camOn: msg.camOn !== false,
+        };
+        if (this.view === 'online') this.renderOnlineLobby();
+        if (this.view === 'board' && this.matchState?.mode === 'online') this.refreshBoardUi();
+        if (!this.modalVideoZoom.classList.contains('hidden')) this.renderVideoZoomModal();
+      }
+      this.onlineRelay?.send(msg);
+      return;
+    }
+
+    if (msg.type === 'RTC_SIGNAL') {
+      const toPeerId = String(msg.toPeerId || '');
+      const fromPeerId = String(msg.fromPeerId || senderId || '');
+      const myId = this.onlineRelay?.selfId || '';
+      if (toPeerId && toPeerId === myId) {
+        if (fromPeerId && msg.payload) {
+          this.rtcMesh.handleSignal(fromPeerId, msg.signalKind, msg.payload);
+        }
+      } else if (toPeerId) {
+        this.onlineRelay?.send(msg);
+      }
       return;
     }
 
@@ -832,6 +1212,7 @@ class LudoApp {
     if (msg.type === 'ONLINE_LOBBY') {
       clearTimeout(this.onlineConnectTimeout);
       clearInterval(this.onlineJoinTimer);
+      const wasInRoom = this.onlineState.inRoom;
       const members = Array.isArray(msg.members) ? msg.members : [];
       const selfId = this.onlineRelay?.selfId || '';
       const mine = members.find((m) => m.peerId === selfId);
@@ -845,12 +1226,38 @@ class LudoApp {
         statusMsg: `Room ${this.onlineState.roomCode} me connected! Host ke start karne ka wait karein`,
         errorMsg: '',
       });
+      this.ensureOnlineRtcActive();
+      if (!wasInRoom) this.broadcastMyMediaState();
       if (this.view === 'online') this.renderOnlineLobby();
       return;
     }
 
     if (msg.type === 'ONLINE_CHAT') {
       this.handleIncomingChat(msg);
+      return;
+    }
+
+    if (msg.type === 'ONLINE_MEDIA_STATE') {
+      const color = msg.color;
+      if (COLORS.includes(color) && color !== this.onlineState.myColor) {
+        this.onlineState.peerMedia[color] = {
+          micOn: msg.micOn !== false,
+          camOn: msg.camOn !== false,
+        };
+        if (this.view === 'online') this.renderOnlineLobby();
+        if (this.view === 'board' && this.matchState?.mode === 'online') this.refreshBoardUi();
+        if (!this.modalVideoZoom.classList.contains('hidden')) this.renderVideoZoomModal();
+      }
+      return;
+    }
+
+    if (msg.type === 'RTC_SIGNAL') {
+      const toPeerId = String(msg.toPeerId || '');
+      const fromPeerId = String(msg.fromPeerId || '');
+      const myId = this.onlineRelay?.selfId || '';
+      if (toPeerId && toPeerId === myId && fromPeerId && msg.payload) {
+        this.rtcMesh.handleSignal(fromPeerId, msg.signalKind, msg.payload);
+      }
       return;
     }
 
@@ -908,6 +1315,7 @@ class LudoApp {
         this.boardUi.ensureTokens(nextState, this.avatarDataUrl);
         this.switchView('board');
       }
+      this.ensureOnlineRtcActive();
       this.refreshBoardUi();
     }
   }
@@ -936,6 +1344,7 @@ class LudoApp {
     this.switchView('board');
     this.broadcastOnlineMatch();
     this.broadcastHostState();
+    this.ensureOnlineRtcActive();
   }
 
   broadcastOnlineMatch() {
@@ -963,6 +1372,15 @@ class LudoApp {
   leaveOnlineRoom() {
     clearInterval(this.onlineJoinTimer);
     clearTimeout(this.onlineConnectTimeout);
+    this.rtcMesh.stop();
+    for (const vidEl of this.peerVideoEls.values()) {
+      try { vidEl.srcObject = null; vidEl.remove?.(); } catch {}
+    }
+    this.peerVideoEls.clear();
+    if (this.onlineMembersList) {
+      this.onlineMembersList.innerHTML = '';
+    }
+    this.closeVideoZoomModal();
     if (this.onlineRelay) {
       this.onlineRelay.close();
       this.onlineRelay = null;
@@ -977,6 +1395,11 @@ class LudoApp {
       chatMessages: [],
       unreadChat: 0,
       chatOpen: false,
+      hasMic: false,
+      hasCam: false,
+      peerMedia: {},
+      audioBlocked: false,
+      zoomColor: null,
     });
   }
 
@@ -1167,6 +1590,13 @@ class LudoApp {
       onlineMyColor: this.matchState.mode === 'online' ? this.onlineState.myColor : null,
       unreadChat: this.onlineState.unreadChat,
       avatarDataUrl: this.avatarDataUrl,
+      myMedia: {
+        micOn: this.onlineState.micEnabled,
+        camOn: this.onlineState.camEnabled,
+      },
+      peerMedia: this.onlineState.peerMedia,
+      peerVideoMap: this.buildPeerVideoMap(),
+      audioBlocked: this.onlineState.audioBlocked,
     });
   }
 

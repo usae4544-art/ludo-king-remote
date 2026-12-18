@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -47,10 +46,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ludoking.remote.pro.model.OnlineRoomUiState
+import com.ludoking.remote.pro.model.PeerMediaState
+import org.webrtc.EglBase
+import org.webrtc.VideoTrack
 
 @Composable
 fun OnlineRoomScreen(
     state: OnlineRoomUiState,
+    localVideoTrack: VideoTrack?,
+    remoteVideoTracks: Map<String, VideoTrack>,
+    eglBase: EglBase?,
     inviteUrl: String,
     onBack: () -> Unit,
     onUpdateUi: ((OnlineRoomUiState) -> OnlineRoomUiState) -> Unit,
@@ -68,7 +73,7 @@ fun OnlineRoomScreen(
     onSendChat: (String) -> Unit,
     formatCode: (String) -> String
 ) {
-    var createTab by remember { mutableStateOf(true) }
+    var createTab by remember { mutableStateOf(state.joinCodeInput.isEmpty()) }
 
     LaunchedEffect(Unit) {
         onRequestAvPermissions()
@@ -348,19 +353,31 @@ fun OnlineRoomScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         state.members.forEach { member ->
+                            val isSelf = member.color == state.myColor
+                            val mState = if (isSelf) {
+                                PeerMediaState(micOn = state.micEnabled, camOn = state.camEnabled)
+                            } else {
+                                state.peerMedia[member.color] ?: PeerMediaState(micOn = true, camOn = true)
+                            }
+                            val vTrack = if (isSelf) localVideoTrack else remoteVideoTracks[member.peerId]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(Color(0x88040E2B))
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(member.color.primaryHex))
+                                RtcVideoPipBox(
+                                    color = member.color,
+                                    rankText = member.name.take(1).uppercase(),
+                                    videoTrack = vTrack,
+                                    eglBase = eglBase,
+                                    camOn = mState.camOn && vTrack != null,
+                                    micOn = mState.micOn,
+                                    mirror = isSelf && state.frontCamera,
+                                    showMediaBadges = true,
+                                    modifier = Modifier.size(38.dp)
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Text(

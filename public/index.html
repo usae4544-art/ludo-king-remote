@@ -33,7 +33,7 @@
           <span class="online-hero-ico">🌐</span>
           <div>
             <div class="online-hero-title">PLAY ONLINE WITH FRIENDS</div>
-            <div class="online-hero-sub">Room banayein, Link share karein &amp; Chat ke saath khelein</div>
+            <div class="online-hero-sub">Room banayein, Link share karein — Video Cam, Voice Mic &amp; Chat ke saath!</div>
           </div>
         </div>
         <span class="arrow">→</span>
@@ -176,6 +176,16 @@
         <div class="online-lobby-status" id="onlineLobbyStatus">Waiting for friends...</div>
         <div class="online-members-list" id="onlineMembersList"></div>
 
+        <div class="lobby-av-row">
+          <button type="button" class="av-ctrl-btn on" id="btnOnlineLobbyMic">🎤 Mic ON</button>
+          <button type="button" class="av-ctrl-btn on" id="btnOnlineLobbyCam">📷 Cam ON</button>
+          <button type="button" class="av-ctrl-btn" id="btnOnlineLobbyFlip">🔄 Flip</button>
+        </div>
+
+        <button type="button" class="audio-unlock-banner hidden" id="btnOnlineLobbyAudioUnlock">
+          🔊 Friend ki Voice sunne ke liye yahan tap karein
+        </button>
+
         <div class="modal-btn-row" style="margin-top:8px;">
           <button type="button" class="modal-btn secondary" id="btnOnlineLobbyChat">💬 Room Chat</button>
           <button type="button" class="modal-btn gold" id="btnOnlineStartMatch">START MATCH</button>
@@ -221,7 +231,19 @@
         <button type="button" class="modal-btn danger" id="btnSettingsLobby">🏠 Exit to Lobby</button>
         <button type="button" class="modal-btn secondary" id="btnCloseSettings">Resume Game</button>
       </div>
-      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.0.0</div>
+      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.1.0</div>
+    </div>
+  </div>
+
+  <!-- LIVE VIDEO SPOTLIGHT / ZOOM MODAL -->
+  <div id="modalVideoZoom" class="modal-backdrop hidden">
+    <div class="modal-card dark-modal video-zoom-card">
+      <div class="secret-modal-head">
+        <span id="videoZoomTitle">📹 Live Camera</span>
+        <button type="button" class="mini-pill-btn" id="btnCloseVideoZoom">✕</button>
+      </div>
+      <div class="video-zoom-stage" id="videoZoomStage"></div>
+      <div class="video-zoom-status" id="videoZoomStatus">Connected</div>
     </div>
   </div>
 
@@ -258,6 +280,7 @@
     </div>
   </div>
 
+  <div id="rtcAudioSinks" class="rtc-audio-sinks" aria-hidden="true"></div>
   <div id="appToast" class="app-toast"></div>
 
   <script type="module" src="./js/app.js"></script>

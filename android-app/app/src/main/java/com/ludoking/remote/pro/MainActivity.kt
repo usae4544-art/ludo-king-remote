@@ -165,6 +165,9 @@ class MainActivity : ComponentActivity() {
 
                         AppRoute.ONLINE_ROOM -> OnlineRoomScreen(
                             state = state.onlineUi,
+                            localVideoTrack = localTrack,
+                            remoteVideoTracks = remoteTracks,
+                            eglBase = vm.getRtcEglBase(),
                             inviteUrl = vm.getOnlineRoomInviteUrl(),
                             onBack = vm::closeOnlineRoomScreen,
                             onUpdateUi = vm::updateOnlineUi,

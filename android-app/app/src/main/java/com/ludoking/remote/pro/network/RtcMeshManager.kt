@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
@@ -19,6 +20,7 @@ import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
+import org.webrtc.MediaStreamTrack
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.RtpTransceiver
@@ -56,6 +58,7 @@ class RtcMeshManager(
     private var localVideoTrackObj: VideoTrack? = null
 
     private var started = false
+    private var isCapturingVideo = false
     private var myPeerId: String = ""
     private var prevAudioMode: Int = AudioManager.MODE_NORMAL
     private var prevSpeaker: Boolean = false
@@ -70,10 +73,14 @@ class RtcMeshManager(
         var pc: PeerConnection? = null
         var remoteDescSet: Boolean = false
         var offerSent: Boolean = false
+        var needsRenegotiate: Boolean = false
         val pendingIce = mutableListOf<IceCandidate>()
     }
 
+    private data class QueuedSignal(val fromPeerId: String, val kind: String, val payload: JSONObject)
+
     private val peers = ConcurrentHashMap<String, PeerSlot>()
+    private val preStartSignals = mutableListOf<QueuedSignal>()
 
     fun start(
         selfPeerId: String,
@@ -82,12 +89,28 @@ class RtcMeshManager(
         camOn: Boolean
     ) {
         rtcExecutor.execute {
+            myPeerId = selfPeerId
             if (started) {
+                val tracksAdded = ensureLocalMediaInitializedLocked(micOn, camOn)
                 syncPeersInternal(peerIds)
+                if (tracksAdded) {
+                    peers.values.forEach { slot ->
+                        val pc = slot.pc ?: return@forEach
+                        localAudioTrack?.let { attachOrReplaceTrack(pc, it, MediaStreamTrack.MediaType.MEDIA_TYPE_AUDIO) }
+                        localVideoTrackObj?.let { attachOrReplaceTrack(pc, it, MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO) }
+                        if (slot.offerSent || slot.remoteDescSet) {
+                            if (pc.signalingState() == PeerConnection.SignalingState.STABLE) {
+                                createAndSendOffer(slot)
+                            } else {
+                                slot.needsRenegotiate = true
+                            }
+                        }
+                    }
+                }
+                drainPreStartSignals()
                 return@execute
             }
             started = true
-            myPeerId = selfPeerId
 
             if (!factoryInitialized) {
                 PeerConnectionFactory.initialize(
@@ -114,46 +137,87 @@ class RtcMeshManager(
             factory = pcf
 
             configureSpeakerphone(active = true)
-
-            val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
-            val hasCam = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-
-            if (hasMic) {
-                try {
-                    val aSrc = pcf.createAudioSource(MediaConstraints())
-                    val aTrk = pcf.createAudioTrack("ludo_audio", aSrc)
-                    aTrk.setEnabled(micOn)
-                    audioSource = aSrc
-                    localAudioTrack = aTrk
-                } catch (_: Throwable) {
-                }
-            }
-
-            if (hasCam) {
-                try {
-                    val capturer = createCameraCapturer(preferFront = true)
-                    if (capturer != null) {
-                        val helper = SurfaceTextureHelper.create("LudoCaptureThread", egl.eglBaseContext)
-                        val vSrc = pcf.createVideoSource(capturer.isScreencast)
-                        capturer.initialize(helper, context.applicationContext, vSrc.capturerObserver)
-                        if (camOn) {
-                            capturer.startCapture(480, 360, 18)
-                        }
-                        val vTrk = pcf.createVideoTrack("ludo_video", vSrc)
-                        vTrk.setEnabled(camOn)
-                        videoCapturer = capturer
-                        surfaceHelper = helper
-                        videoSource = vSrc
-                        localVideoTrackObj = vTrk
-                        _localVideoTrack.value = vTrk
-                    }
-                } catch (_: Throwable) {
-                }
-            }
+            ensureLocalMediaInitializedLocked(micOn, camOn)
 
             syncPeersInternal(peerIds)
+            drainPreStartSignals()
+        }
+    }
+
+    private fun ensureLocalMediaInitializedLocked(micOn: Boolean, camOn: Boolean): Boolean {
+        val pcf = factory ?: return false
+        val egl = eglBase ?: return false
+        var addedAny = false
+
+        val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        val hasCam = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+
+        if (hasMic && localAudioTrack == null) {
+            try {
+                val aSrc = pcf.createAudioSource(MediaConstraints())
+                val aTrk = pcf.createAudioTrack("ludo_audio", aSrc)
+                aTrk.setEnabled(micOn)
+                audioSource = aSrc
+                localAudioTrack = aTrk
+                addedAny = true
+            } catch (_: Throwable) {
+            }
+        } else {
+            localAudioTrack?.setEnabled(micOn)
+        }
+
+        if (hasCam && localVideoTrackObj == null) {
+            try {
+                val capturer = createCameraCapturer(preferFront = true)
+                if (capturer != null) {
+                    val helper = SurfaceTextureHelper.create("LudoCaptureThread", egl.eglBaseContext)
+                    val vSrc = pcf.createVideoSource(capturer.isScreencast)
+                    capturer.initialize(helper, context.applicationContext, vSrc.capturerObserver)
+                    if (camOn) {
+                        capturer.startCapture(480, 360, 18)
+                        isCapturingVideo = true
+                    }
+                    val vTrk = pcf.createVideoTrack("ludo_video", vSrc)
+                    vTrk.setEnabled(camOn)
+                    videoCapturer = capturer
+                    surfaceHelper = helper
+                    videoSource = vSrc
+                    localVideoTrackObj = vTrk
+                    _localVideoTrack.value = vTrk
+                    addedAny = true
+                }
+            } catch (_: Throwable) {
+            }
+        } else {
+            localVideoTrackObj?.setEnabled(camOn)
+            if (camOn && !isCapturingVideo && videoCapturer != null) {
+                try {
+                    videoCapturer?.startCapture(480, 360, 18)
+                    isCapturingVideo = true
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        return addedAny
+    }
+
+    private fun attachOrReplaceTrack(
+        pc: PeerConnection,
+        track: MediaStreamTrack,
+        mediaType: MediaStreamTrack.MediaType
+    ) {
+        try {
+            val existingTx = pc.transceivers.firstOrNull { !it.isStopped && it.mediaType == mediaType }
+            if (existingTx != null) {
+                existingTx.sender.setTrack(track, false)
+                existingTx.setDirection(RtpTransceiver.RtpTransceiverDirection.SEND_RECV)
+            } else {
+                pc.addTrack(track, listOf("ludo_stream"))
+            }
+        } catch (_: Throwable) {
         }
     }
 
@@ -171,7 +235,7 @@ class RtcMeshManager(
         for (existingId in peers.keys.toList()) {
             if (!targetRemotes.contains(existingId)) {
                 peers.remove(existingId)?.pc?.close()
-                _remoteVideoTracks.value = _remoteVideoTracks.value - existingId
+                _remoteVideoTracks.update { it - existingId }
             }
         }
 
@@ -190,7 +254,10 @@ class RtcMeshManager(
         val iceServers = listOf(
             PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer(),
             PeerConnection.IceServer.builder("stun:stun1.l.google.com:19302").createIceServer(),
-            PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer()
+            PeerConnection.IceServer.builder("stun:stun2.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun3.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun4.l.google.com:19302").createIceServer(),
+            PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
         )
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
@@ -210,11 +277,20 @@ class RtcMeshManager(
             override fun onTrack(transceiver: RtpTransceiver?) {
                 val track = transceiver?.receiver?.track()
                 if (track is VideoTrack) {
-                    _remoteVideoTracks.value = _remoteVideoTracks.value + (remoteId to track)
+                    _remoteVideoTracks.update { it + (remoteId to track) }
                 }
             }
 
-            override fun onSignalingChange(newState: PeerConnection.SignalingState?) {}
+            override fun onSignalingChange(newState: PeerConnection.SignalingState?) {
+                if (newState == PeerConnection.SignalingState.STABLE) {
+                    rtcExecutor.execute {
+                        if (slot.needsRenegotiate && started) {
+                            slot.needsRenegotiate = false
+                            createAndSendOffer(slot)
+                        }
+                    }
+                }
+            }
             override fun onIceConnectionChange(newState: PeerConnection.IceConnectionState?) {}
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
             override fun onIceGatheringChange(newState: PeerConnection.IceGatheringState?) {}
@@ -226,7 +302,7 @@ class RtcMeshManager(
             override fun onAddTrack(receiver: org.webrtc.RtpReceiver?, mediaStreams: Array<out org.webrtc.MediaStream>?) {
                 val track = receiver?.track()
                 if (track is VideoTrack) {
-                    _remoteVideoTracks.value = _remoteVideoTracks.value + (remoteId to track)
+                    _remoteVideoTracks.update { it + (remoteId to track) }
                 }
             }
         })
@@ -259,58 +335,83 @@ class RtcMeshManager(
 
     fun handleSignal(fromPeerId: String, kind: String, payload: JSONObject) {
         rtcExecutor.execute {
-            if (!started || fromPeerId == myPeerId) return@execute
-            val slot = peers[fromPeerId] ?: createPeerSlot(fromPeerId)
-            val pc = slot.pc ?: return@execute
+            if (fromPeerId == myPeerId || fromPeerId.isEmpty()) return@execute
+            if (!started) {
+                if (preStartSignals.size < 80) {
+                    preStartSignals.add(QueuedSignal(fromPeerId, kind, payload))
+                }
+                return@execute
+            }
+            handleSignalInternal(fromPeerId, kind, payload)
+        }
+    }
 
-            when (kind) {
-                "offer" -> {
-                    val sdpStr = payload.optString("sdp", "")
-                    if (sdpStr.isEmpty()) return@execute
-                    val offer = SessionDescription(SessionDescription.Type.OFFER, sdpStr)
-                    pc.setRemoteDescription(object : SimpleSdpObserver() {
-                        override fun onSetSuccess() {
-                            slot.remoteDescSet = true
-                            drainCandidates(slot)
-                            val constraints = MediaConstraints().apply {
-                                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
-                                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+    private fun drainPreStartSignals() {
+        if (preStartSignals.isEmpty()) return
+        val copy = preStartSignals.toList()
+        preStartSignals.clear()
+        for (q in copy) {
+            if (q.fromPeerId != myPeerId) {
+                handleSignalInternal(q.fromPeerId, q.kind, q.payload)
+            }
+        }
+    }
+
+    private fun handleSignalInternal(fromPeerId: String, kind: String, payload: JSONObject) {
+        val slot = peers[fromPeerId] ?: createPeerSlot(fromPeerId)
+        val pc = slot.pc ?: return
+
+        when (kind) {
+            "offer" -> {
+                val sdpStr = payload.optString("sdp", "")
+                if (sdpStr.isEmpty()) return
+                if (pc.signalingState() != PeerConnection.SignalingState.STABLE && myPeerId < fromPeerId) {
+                    return
+                }
+                val offer = SessionDescription(SessionDescription.Type.OFFER, sdpStr)
+                pc.setRemoteDescription(object : SimpleSdpObserver() {
+                    override fun onSetSuccess() {
+                        slot.remoteDescSet = true
+                        drainCandidates(slot)
+                        val constraints = MediaConstraints().apply {
+                            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
+                            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+                        }
+                        pc.createAnswer(object : SimpleSdpObserver() {
+                            override fun onCreateSuccess(ans: SessionDescription?) {
+                                if (ans == null) return
+                                pc.setLocalDescription(object : SimpleSdpObserver() {
+                                    override fun onSetSuccess() {
+                                        onSignalOut(fromPeerId, "answer", JSONObject().put("sdp", ans.description))
+                                    }
+                                }, ans)
                             }
-                            pc.createAnswer(object : SimpleSdpObserver() {
-                                override fun onCreateSuccess(ans: SessionDescription?) {
-                                    if (ans == null) return
-                                    pc.setLocalDescription(object : SimpleSdpObserver() {
-                                        override fun onSetSuccess() {
-                                            onSignalOut(fromPeerId, "answer", JSONObject().put("sdp", ans.description))
-                                        }
-                                    }, ans)
-                                }
-                            }, constraints)
-                        }
-                    }, offer)
-                }
-                "answer" -> {
-                    val sdpStr = payload.optString("sdp", "")
-                    if (sdpStr.isEmpty()) return@execute
-                    val answer = SessionDescription(SessionDescription.Type.ANSWER, sdpStr)
-                    pc.setRemoteDescription(object : SimpleSdpObserver() {
-                        override fun onSetSuccess() {
-                            slot.remoteDescSet = true
-                            drainCandidates(slot)
-                        }
-                    }, answer)
-                }
-                "ice" -> {
-                    val mid = payload.optString("sdpMid", "")
-                    val mLine = payload.optInt("sdpMLineIndex", 0)
-                    val sdp = payload.optString("sdp", "")
-                    if (sdp.isEmpty()) return@execute
-                    val cand = IceCandidate(mid, mLine, sdp)
-                    if (slot.remoteDescSet) {
-                        pc.addIceCandidate(cand)
-                    } else {
-                        slot.pendingIce.add(cand)
+                        }, constraints)
                     }
+                }, offer)
+            }
+            "answer" -> {
+                val sdpStr = payload.optString("sdp", "")
+                if (sdpStr.isEmpty()) return
+                if (pc.signalingState() != PeerConnection.SignalingState.HAVE_LOCAL_OFFER) return
+                val answer = SessionDescription(SessionDescription.Type.ANSWER, sdpStr)
+                pc.setRemoteDescription(object : SimpleSdpObserver() {
+                    override fun onSetSuccess() {
+                        slot.remoteDescSet = true
+                        drainCandidates(slot)
+                    }
+                }, answer)
+            }
+            "ice" -> {
+                val mid = payload.optString("sdpMid", "")
+                val mLine = payload.optInt("sdpMLineIndex", 0)
+                val sdp = payload.optString("sdp", "")
+                if (sdp.isEmpty()) return
+                val cand = IceCandidate(mid, mLine, sdp)
+                if (slot.remoteDescSet) {
+                    pc.addIceCandidate(cand)
+                } else {
+                    slot.pendingIce.add(cand)
                 }
             }
         }
@@ -335,10 +436,12 @@ class RtcMeshManager(
         rtcExecutor.execute {
             localVideoTrackObj?.setEnabled(enabled)
             try {
-                if (enabled) {
+                if (enabled && !isCapturingVideo) {
                     videoCapturer?.startCapture(480, 360, 18)
-                } else {
+                    isCapturingVideo = true
+                } else if (!enabled && isCapturingVideo) {
                     videoCapturer?.stopCapture()
+                    isCapturingVideo = false
                 }
             } catch (_: Throwable) {
             }
@@ -384,6 +487,8 @@ class RtcMeshManager(
         rtcExecutor.execute {
             if (!started) return@execute
             started = false
+            isCapturingVideo = false
+            preStartSignals.clear()
             peers.values.forEach { slot ->
                 try { slot.pc?.close() } catch (_: Throwable) {}
             }

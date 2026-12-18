@@ -226,6 +226,12 @@ export class LudoBoardUI {
         </div>
 
         <div class="online-chat-strip hidden" id="onlineChatStrip">
+          <div class="media-ctrl-group">
+            <button type="button" class="media-pill-btn on" id="btnGameMic" title="Mic Toggle">🎤</button>
+            <button type="button" class="media-pill-btn on" id="btnGameCam" title="Camera Toggle">📷</button>
+            <button type="button" class="media-pill-btn flip" id="btnGameFlip" title="Flip Camera">🔄</button>
+            <button type="button" class="media-pill-btn unlock hidden" id="btnGameAudioUnlock" title="Tap to Enable Voice">🔊</button>
+          </div>
           <div class="quick-emojis">
             ${['😂', '🔥', '👏', '😮', '🎲'].map((e) => `<button type="button" class="qe-btn" data-qe="${e}">${e}</button>`).join('')}
           </div>
@@ -242,18 +248,30 @@ export class LudoBoardUI {
     this.burstEl = this.root.querySelector('#boardBurstBadge');
     this.onlineChatStrip = this.root.querySelector('#onlineChatStrip');
     this.openChatBtn = this.root.querySelector('#btnOpenGameChat');
+    this.gameMicBtn = this.root.querySelector('#btnGameMic');
+    this.gameCamBtn = this.root.querySelector('#btnGameCam');
+    this.gameFlipBtn = this.root.querySelector('#btnGameFlip');
+    this.gameAudioUnlockBtn = this.root.querySelector('#btnGameAudioUnlock');
 
     for (const c of COLORS) {
       this.podEls.set(c, this.root.querySelector(`#pod-${c}`));
       const diceBtn = this.root.querySelector(`#dice-${c}`);
       this.diceEls.set(c, diceBtn);
       diceBtn.addEventListener('click', () => this.handlers.onRollClick(c));
+      const wrap = this.root.querySelector(`#pavatarWrap-${c}`);
+      if (wrap) {
+        wrap.addEventListener('click', () => this.handlers.onInspectPeerVideo?.(c));
+      }
     }
 
     this.root.querySelectorAll('[data-qe]').forEach((btn) => {
       btn.addEventListener('click', () => this.handlers.onQuickChat(btn.dataset.qe));
     });
     this.openChatBtn.addEventListener('click', () => this.handlers.onOpenChat());
+    this.gameMicBtn?.addEventListener('click', () => this.handlers.onToggleMic?.());
+    this.gameCamBtn?.addEventListener('click', () => this.handlers.onToggleCam?.());
+    this.gameFlipBtn?.addEventListener('click', () => this.handlers.onFlipCam?.());
+    this.gameAudioUnlockBtn?.addEventListener('click', () => this.handlers.onUnlockAudio?.());
 
     this.root.querySelector('#btnBoardSound').addEventListener('click', () => {
       this.handlers.onToggleSound();
@@ -304,7 +322,10 @@ export class LudoBoardUI {
     `;
     const cardHtml = `
       <div class="player-card card-${color}">
-        <div class="player-avatar" id="pavatar-${color}">${color[0].toUpperCase()}</div>
+        <div class="player-avatar-wrap" id="pavatarWrap-${color}" data-pod-color="${color}">
+          <div class="player-avatar" id="pavatar-${color}">${color[0].toUpperCase()}</div>
+          <span class="pip-media-badge hidden" id="pmediaBadge-${color}"></span>
+        </div>
         <div class="player-meta">
           <div class="player-name" id="pname-${color}">Player</div>
           <div class="player-sub" id="psub-${color}">Ready</div>
@@ -350,6 +371,10 @@ export class LudoBoardUI {
       onlineMyColor = null,
       unreadChat = 0,
       avatarDataUrl = null,
+      myMedia = { micOn: true, camOn: true },
+      peerMedia = {},
+      peerVideoMap = {},
+      audioBlocked = false,
     } = options;
 
     this.soundIcon.textContent = soundMuted ? '🔇' : '🔊';
@@ -359,8 +384,26 @@ export class LudoBoardUI {
       this.ensureTokens(state, avatarDataUrl);
     }
 
-    this.onlineChatStrip.classList.toggle('hidden', state.mode !== 'online');
-    this.openChatBtn.textContent = unreadChat > 0 ? `💬 Chat (${unreadChat})` : '💬 Chat';
+    const isOnline = state.mode === 'online';
+    this.onlineChatStrip.classList.toggle('hidden', !isOnline);
+    this.openChatBtn.textContent = unreadChat > 0 ? `💬 ${unreadChat}` : '💬 Chat';
+    if (this.gameMicBtn) {
+      this.gameMicBtn.textContent = myMedia.micOn ? '🎤' : '🔇';
+      this.gameMicBtn.classList.toggle('on', Boolean(myMedia.micOn));
+      this.gameMicBtn.classList.toggle('off', !myMedia.micOn);
+    }
+    if (this.gameCamBtn) {
+      this.gameCamBtn.textContent = myMedia.camOn ? '📷' : '🚫';
+      this.gameCamBtn.classList.toggle('on', Boolean(myMedia.camOn));
+      this.gameCamBtn.classList.toggle('off', !myMedia.camOn);
+    }
+    if (this.gameFlipBtn) {
+      this.gameFlipBtn.disabled = !myMedia.camOn;
+      this.gameFlipBtn.classList.toggle('dimmed', !myMedia.camOn);
+    }
+    if (this.gameAudioUnlockBtn) {
+      this.gameAudioUnlockBtn.classList.toggle('hidden', !audioBlocked);
+    }
 
     for (const color of COLORS) {
       const player = state.players[color];
@@ -370,7 +413,9 @@ export class LudoBoardUI {
       const nameEl = this.root.querySelector(`#pname-${color}`);
       const subEl = this.root.querySelector(`#psub-${color}`);
       const rankEl = this.root.querySelector(`#prank-${color}`);
+      const avatarWrap = this.root.querySelector(`#pavatarWrap-${color}`);
       const avatarEl = this.root.querySelector(`#pavatar-${color}`);
+      const mediaBadgeEl = this.root.querySelector(`#pmediaBadge-${color}`);
 
       if (!player.active) {
         pod.classList.add('inactive');
@@ -379,7 +424,12 @@ export class LudoBoardUI {
         nameEl.textContent = 'Empty';
         subEl.textContent = '';
         rankEl.textContent = '';
-        avatarEl.innerHTML = color[0].toUpperCase();
+        avatarWrap?.classList.remove('online-pip');
+        avatarEl.classList.remove('has-live-video');
+        if (avatarEl.childElementCount > 0 || avatarEl.textContent !== color[0].toUpperCase()) {
+          avatarEl.textContent = color[0].toUpperCase();
+        }
+        if (mediaBadgeEl) mediaBadgeEl.className = 'pip-media-badge hidden';
         renderDiceFaces(diceFace, 1, false);
         continue;
       }
@@ -388,10 +438,46 @@ export class LudoBoardUI {
       const isTurn = color === currentColor && state.phase !== 'FINISHED';
       pod.classList.toggle('active-turn', isTurn);
 
-      if (avatarDataUrl && color === state.humanColor) {
-        avatarEl.innerHTML = `<img class="pod-photo-img" src="${avatarDataUrl}" alt="3d" />`;
+      const mediaState = isOnline
+        ? (color === onlineMyColor ? myMedia : (peerMedia[color] || { micOn: true, camOn: true }))
+        : { micOn: true, camOn: false };
+      const liveVideoEl = isOnline && mediaState.camOn ? (peerVideoMap[color] || null) : null;
+
+      avatarWrap?.classList.toggle('online-pip', isOnline);
+      avatarEl.classList.toggle('has-live-video', Boolean(liveVideoEl));
+
+      if (liveVideoEl) {
+        if (avatarEl.firstElementChild !== liveVideoEl || avatarEl.childElementCount !== 1) {
+          avatarEl.innerHTML = '';
+          avatarEl.appendChild(liveVideoEl);
+        }
+        if (liveVideoEl.paused) {
+          liveVideoEl.play?.().catch(() => {});
+        }
+      } else if (avatarDataUrl && color === state.humanColor) {
+        if (!avatarEl.firstElementChild || avatarEl.firstElementChild.tagName !== 'IMG') {
+          avatarEl.innerHTML = `<img class="pod-photo-img" src="${avatarDataUrl}" alt="3d" />`;
+        }
       } else {
-        avatarEl.textContent = player.rank ? `#${player.rank}` : color[0].toUpperCase();
+        const wantTxt = player.rank ? `#${player.rank}` : color[0].toUpperCase();
+        if (avatarEl.childElementCount > 0 || avatarEl.textContent !== wantTxt) {
+          avatarEl.textContent = wantTxt;
+        }
+      }
+
+      if (mediaBadgeEl) {
+        if (isOnline && !mediaState.micOn) {
+          mediaBadgeEl.textContent = '🔇';
+          mediaBadgeEl.className = 'pip-media-badge is-muted';
+        } else if (isOnline && !mediaState.camOn) {
+          mediaBadgeEl.textContent = '📷';
+          mediaBadgeEl.className = 'pip-media-badge is-camoff';
+        } else if (isOnline && liveVideoEl) {
+          mediaBadgeEl.textContent = '';
+          mediaBadgeEl.className = 'pip-media-badge is-live';
+        } else {
+          mediaBadgeEl.className = 'pip-media-badge hidden';
+        }
       }
 
       nameEl.textContent = player.name;

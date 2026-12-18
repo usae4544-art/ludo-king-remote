@@ -13,6 +13,7 @@ const MODULE_ORDER = [
   'mqtt-codec.js',
   'relay.js',
   'sound.js',
+  'rtc-mesh.js',
   'ui-board.js',
   'ui-remote.js',
   'app.js',
