@@ -472,6 +472,15 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             if (!online.isHost) {
                 sound.playDiceRoll()
                 sound.haptic(15)
+                _ui.update { cur ->
+                    cur.copy(
+                        match = cur.match?.copy(
+                            phase = TurnPhase.ROLLING,
+                            statusMessage = "${m.players[color]?.name} rolling..."
+                        ),
+                        rollingFace = (1..6).random()
+                    )
+                }
                 onlineRelay?.send(
                     JSONObject()
                         .put("type", "ONLINE_ROLL")
@@ -504,9 +513,9 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             sound.playDiceRoll()
             sound.haptic(15)
 
-            repeat(6) { idx ->
+            repeat(8) { idx ->
                 _ui.update { it.copy(rollingFace = 1 + ((idx * 2 + (0..4).random()) % 6)) }
-                delay(85)
+                delay(65)
             }
 
             val latest = _ui.value.match ?: return@launch
@@ -619,7 +628,22 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 label = "CUT! 💥",
                 id = System.currentTimeMillis()
             )
-            _ui.update { it.copy(burst = burst, animatingPawn = null) }
+            // Keep attacking pawn planted visually on the cut cell while captured pawn flies back
+            _ui.update { cur ->
+                val curMatch = cur.match
+                val updatedTokens = curMatch?.tokens?.toMutableMap()?.apply {
+                    val list = get(color).orEmpty().toMutableList()
+                    if (move.tokenIdx in list.indices) {
+                        list[move.tokenIdx] = move.toProgress
+                        put(color, list)
+                    }
+                }
+                cur.copy(
+                    match = if (curMatch != null && updatedTokens != null) curMatch.copy(tokens = updatedTokens) else curMatch,
+                    burst = burst,
+                    animatingPawn = null
+                )
+            }
 
             // Fly captured opponent pawn back along an arc to its Yard socket!
             val firstCap = committed.lastCaptures.first()

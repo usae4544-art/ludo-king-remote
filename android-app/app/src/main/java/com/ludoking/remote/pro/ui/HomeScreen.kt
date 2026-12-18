@@ -219,12 +219,13 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .scale(crownScale)
-                        .clip(RoundedCornerShape(22.dp))
+                        .shadow(14.dp, RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
-                            Brush.linearGradient(listOf(Color(0xFF1A4AB8), Color(0xFF0A205C)))
+                            Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF1E3A8A), Color(0xFF0A1D52)))
                         )
-                        .border(2.dp, Color(0xFFFACC15), RoundedCornerShape(22.dp))
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                        .border(2.2.dp, Color(0xFFFACC15), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 26.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -276,7 +277,7 @@ fun HomeScreen(
                             Icon(Icons.Rounded.Public, contentDescription = "Online", tint = Color(0xFFFDE047), modifier = Modifier.size(24.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "PLAY ONLINE WITH FRIENDS",
                                 color = Color.White,
@@ -284,10 +285,10 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Black
                             )
                             Text(
-                                "Room Code banakar 2–4 doston ke saath khelein",
-                                color = Color(0xFFE0E7FF),
+                                "📹 Video Cam • 🎤 Voice • 💬 Chat • Link Share",
+                                color = Color(0xFFFDE047),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -578,13 +579,16 @@ private fun ModeTileCard(
 ) {
     Box(
         modifier = modifier
-            .height(114.dp)
-            .shadow(10.dp, RoundedCornerShape(20.dp))
+            .height(116.dp)
+            .shadow(12.dp, RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .background(bottomColor)
+            .padding(bottom = 4.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
             .border(2.dp, borderColor, RoundedCornerShape(20.dp))
             .clickable { onClick() }
-            .padding(14.dp)
+            .padding(13.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),

@@ -1305,7 +1305,12 @@ class LudoApp {
         ? getLegalMoves(nextState, myColor, nextState.diceValue)
         : [];
 
-      if (prevPhase && prevPhase !== 'ROLLING' && nextState.phase === 'ROLLING') sound.playDiceRoll();
+      if (prevPhase && prevPhase !== 'ROLLING' && nextState.phase === 'ROLLING') {
+        sound.playDiceRoll();
+        this.boardUi.animateDice(curCol);
+      } else if (prevPhase === 'ROLLING' && nextState.phase !== 'ROLLING' && nextState.diceValue) {
+        this.boardUi.stopDiceAnimation(curCol, nextState.diceValue);
+      }
       if (nextState.phase === 'FINISHED' && prevPhase !== 'FINISHED') {
         sound.playVictory();
         this.showWinnerModal();
@@ -1646,6 +1651,9 @@ class LudoApp {
     if (this.matchState.mode === 'online') {
       if (color !== this.onlineState.myColor) return;
       if (!this.onlineState.isHost) {
+        this.matchState = { ...this.matchState, phase: 'ROLLING' };
+        this.refreshBoardUi();
+        this.boardUi.animateDice(color);
         sound.playDiceRoll();
         triggerHaptic(15);
         this.onlineRelay?.send({
@@ -1736,6 +1744,7 @@ class LudoApp {
     this.broadcastOnlineMatch();
 
     if (move.kind === 'unlock') {
+      this.boardUi.clearStepTrail();
       sound.playUnlock();
       this.refreshBoardUi({ color, tokenIdx: move.tokenIdx, progress: 0 });
       this.boardUi.pulseTokenHop(color, move.tokenIdx);
@@ -1744,13 +1753,19 @@ class LudoApp {
       await waitMs(260);
     } else {
       const steps = move.toProgress - move.fromProgress;
+      const trailPts = [];
       for (let s = 1; s <= steps; s += 1) {
+        const fromProg = move.fromProgress + s - 1;
         const prog = move.fromProgress + s;
+        trailPts.push(getTokenCoords(color, move.tokenIdx, fromProg));
+        if (trailPts.length > 4) trailPts.shift();
+        this.boardUi.showStepTrail(trailPts, color);
         sound.playHop(s - 1);
         this.refreshBoardUi({ color, tokenIdx: move.tokenIdx, progress: prog });
         this.boardUi.pulseTokenHop(color, move.tokenIdx);
-        await waitMs(160);
+        await waitMs(155);
       }
+      this.boardUi.clearStepTrail();
     }
 
     const committed = commitTokenMove(this.matchState, move.tokenIdx);
@@ -1761,6 +1776,13 @@ class LudoApp {
       const cap = committed.lastEvent.captures[0];
       const cutCoords = getTokenCoords(color, move.tokenIdx, move.toProgress);
       const yardCoords = getTokenCoords(cap.color, cap.tokenIdx, -1);
+
+      // Keep attacker visually planted on the cut cell while opponent flies back
+      const updatedToks = { ...this.matchState.tokens };
+      updatedToks[color] = [...(updatedToks[color] || [])];
+      updatedToks[color][move.tokenIdx] = move.toProgress;
+      this.matchState = { ...this.matchState, tokens: updatedToks };
+
       this.boardUi.showBurst(cutCoords[0], cutCoords[1], 'CUT! 💥', true);
 
       // Animate captured pawn flying back to its yard socket
@@ -1810,6 +1832,17 @@ class LudoApp {
   }
 
   showWinnerModal() {
+    const confettiEl = document.getElementById('winnerConfetti');
+    if (confettiEl) {
+      const palette = ['#facc15', '#e11d2e', '#00a651', '#0088ee', '#ec4899', '#38bdf8'];
+      confettiEl.innerHTML = Array.from({ length: 34 }, (_, i) => {
+        const left = ((i * 29 + 7) % 98);
+        const delay = ((i * 0.13) % 1.4).toFixed(2);
+        const dur = (1.8 + (i % 5) * 0.25).toFixed(2);
+        const bg = palette[i % palette.length];
+        return `<span class="confetti-bit" style="left:${left}%;background:${bg};animation-delay:${delay}s;animation-duration:${dur}s"></span>`;
+      }).join('');
+    }
     const listEl = document.getElementById('winnerPodiumList');
     const medals = ['🥇 1st', '🥈 2nd', '🥉 3rd', '4th'];
     listEl.innerHTML = this.matchState.winners.map((c, idx) => {

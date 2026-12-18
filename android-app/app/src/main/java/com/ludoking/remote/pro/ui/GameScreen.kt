@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -343,20 +344,31 @@ fun GameScreen(
             }
 
             // Bottom Status Strip
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xCC06112E))
-                    .border(1.dp, Color(0x4494A3B8), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.horizontalGradient(listOf(Color(0xE6061233), Color(0xE60A1E4D)))
+                    )
+                    .border(1.2.dp, Color(0x55FACC15), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(Color(match.currentColor.primaryHex))
+                        .border(1.dp, Color.White, CircleShape)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     match.statusMessage,
-                    color = Color(0xFFE0F2FE),
+                    color = Color(0xFFFEF08A),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -652,15 +664,26 @@ private fun PlayerCornerPod(
         else -> if (seat.isAi) "Bot" else "Waiting"
     }
 
+    val podGradient = if (isTurn) {
+        Brush.horizontalGradient(
+            listOf(Color(color.darkHex).copy(alpha = 0.55f), Color(0xEA0B1D4E))
+        )
+    } else {
+        Brush.horizontalGradient(
+            listOf(Color(color.darkHex).copy(alpha = 0.24f), Color(0xD808173E))
+        )
+    }
+
     Row(
         modifier = modifier
             .alpha(if (seat.active) 1f else 0.30f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xD808173E))
+            .shadow(if (isTurn) 10.dp else 4.dp, RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(15.dp))
+            .background(podGradient)
             .border(
-                width = if (isTurn) 2.2.dp else 1.2.dp,
-                color = if (isTurn) Color(0xFFFACC15) else Color(0x4494A3B8),
-                shape = RoundedCornerShape(14.dp)
+                width = if (isTurn) 2.3.dp else 1.2.dp,
+                color = if (isTurn) Color(0xFFFACC15) else Color(0x5594A3B8),
+                shape = RoundedCornerShape(15.dp)
             )
             .padding(horizontal = 7.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,

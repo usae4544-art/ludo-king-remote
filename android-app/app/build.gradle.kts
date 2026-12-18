@@ -11,8 +11,8 @@ android {
         applicationId = "com.ludoking.remote.pro"
         minSdk = 24
         targetSdk = 34
-        versionCode = 510
-        versionName = "5.1.0"
+        versionCode = 520
+        versionName = "5.2.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

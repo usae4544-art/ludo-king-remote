@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
+  <div class="bg-ambient-glow" aria-hidden="true"></div>
   <div id="appShell" class="app-shell">
     <!-- LOBBY SCREEN -->
     <section id="screenLobby" class="screen lobby-screen">
@@ -42,17 +43,17 @@
       <main class="lobby-card">
         <div class="section-label">SELECT OFFLINE MODE</div>
         <div class="mode-grid three-cols">
-          <button type="button" class="mode-btn active" data-mode="pass">
+          <button type="button" class="mode-btn mode-pass active" data-mode="pass">
             <span class="mode-ico">👥</span>
             <span class="mode-name">Pass &amp; Play</span>
             <span class="mode-hint">2–4 Friends</span>
           </button>
-          <button type="button" class="mode-btn" data-mode="ai">
+          <button type="button" class="mode-btn mode-ai" data-mode="ai">
             <span class="mode-ico">🤖</span>
             <span class="mode-name">Vs AI</span>
             <span class="mode-hint">Smart Bots</span>
           </button>
-          <button type="button" class="mode-btn" data-mode="quick">
+          <button type="button" class="mode-btn mode-quick" data-mode="quick">
             <span class="mode-ico">⚡</span>
             <span class="mode-name">Quick Ludo</span>
             <span class="mode-hint">1-Pawn Win</span>
@@ -231,7 +232,7 @@
         <button type="button" class="modal-btn danger" id="btnSettingsLobby">🏠 Exit to Lobby</button>
         <button type="button" class="modal-btn secondary" id="btnCloseSettings">Resume Game</button>
       </div>
-      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.1.0</div>
+      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.2.0</div>
     </div>
   </div>
 
@@ -269,7 +270,8 @@
 
   <!-- WINNER PODIUM MODAL -->
   <div id="modalWinner" class="modal-backdrop hidden">
-    <div class="modal-card">
+    <div class="winner-confetti" id="winnerConfetti" aria-hidden="true"></div>
+    <div class="modal-card winner-card">
       <div class="winner-crown">🏆</div>
       <h2>Match Complete!</h2>
       <div class="podium-list" id="winnerPodiumList"></div>

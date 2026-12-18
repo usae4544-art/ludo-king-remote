@@ -36,7 +36,26 @@ function starSvg(cx, cy, r = 32, fill = '#94a3b8') {
 export function buildLudoBoardSvg() {
   const parts = [];
   parts.push('<svg class="ludo-board-svg" viewBox="0 0 1500 1500" xmlns="http://www.w3.org/2000/svg">');
-  parts.push('<rect x="0" y="0" width="1500" height="1500" fill="#ffffff" />');
+  parts.push(`
+    <defs>
+      <linearGradient id="yardRed" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f43f5e" /><stop offset="100%" stop-color="#b91c1c" />
+      </linearGradient>
+      <linearGradient id="yardGreen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#22c55e" /><stop offset="100%" stop-color="#047857" />
+      </linearGradient>
+      <linearGradient id="yardYellow" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#fde047" /><stop offset="100%" stop-color="#ca8a04" />
+      </linearGradient>
+      <linearGradient id="yardBlue" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#38bdf8" /><stop offset="100%" stop-color="#1d4ed8" />
+      </linearGradient>
+      <radialGradient id="homeCrownMedallion" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#fef9c3" /><stop offset="55%" stop-color="#facc15" /><stop offset="100%" stop-color="#b45309" />
+      </radialGradient>
+    </defs>
+  `);
+  parts.push('<rect x="0" y="0" width="1500" height="1500" fill="#f8fafc" />');
 
   OUTER_TRACK.forEach(([row, col], idx) => {
     let fill = '#ffffff';
@@ -50,13 +69,13 @@ export function buildLudoBoardSvg() {
     );
 
     if (STAR_OUTER_INDICES.has(idx)) {
-      parts.push(starSvg(col * 100 + 50, row * 100 + 50, 32, '#cbd5e1'));
+      parts.push(starSvg(col * 100 + 50, row * 100 + 50, 34, '#e2e8f0'));
     }
   });
 
   START_ARROWS.forEach((a) => {
     parts.push(
-      `<text x="${a.col * 100 + 50}" y="${a.row * 100 + 67}" text-anchor="middle" font-size="54" font-weight="900" fill="#ffffff" opacity="0.95">${a.dir}</text>`
+      `<text x="${a.col * 100 + 50}" y="${a.row * 100 + 67}" text-anchor="middle" font-size="54" font-weight="900" fill="#ffffff" opacity="0.96">${a.dir}</text>`
     );
   });
 
@@ -70,15 +89,15 @@ export function buildLudoBoardSvg() {
   }
 
   const yards = [
-    { color: 'red', x: 0, y: 0 },
-    { color: 'green', x: 900, y: 0 },
-    { color: 'yellow', x: 900, y: 900 },
-    { color: 'blue', x: 0, y: 900 },
+    { color: 'red', grad: 'yardRed', x: 0, y: 0 },
+    { color: 'green', grad: 'yardGreen', x: 900, y: 0 },
+    { color: 'yellow', grad: 'yardYellow', x: 900, y: 900 },
+    { color: 'blue', grad: 'yardBlue', x: 0, y: 900 },
   ];
   for (const y of yards) {
     const hex = COLOR_META[y.color].hex;
-    parts.push(`<rect x="${y.x}" y="${y.y}" width="600" height="600" fill="${hex}" stroke="#1e293b" stroke-width="5" />`);
-    parts.push(`<rect x="${y.x + 95}" y="${y.y + 95}" width="410" height="410" rx="34" fill="#ffffff" stroke="#1e293b" stroke-width="4" />`);
+    parts.push(`<rect x="${y.x}" y="${y.y}" width="600" height="600" fill="url(#${y.grad})" stroke="#1e293b" stroke-width="5" />`);
+    parts.push(`<rect x="${y.x + 88}" y="${y.y + 88}" width="424" height="424" rx="42" fill="#ffffff" stroke="#1e293b" stroke-width="4" />`);
     const circles = [
       [y.x + 205, y.y + 205],
       [y.x + 395, y.y + 205],
@@ -86,16 +105,17 @@ export function buildLudoBoardSvg() {
       [y.x + 395, y.y + 395],
     ];
     for (const [cx, cy] of circles) {
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="58" fill="${hex}" opacity="0.22" stroke="${hex}" stroke-width="6" />`);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="60" fill="${hex}" opacity="0.22" stroke="${hex}" stroke-width="6" />`);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="42" fill="#ffffff" opacity="0.55" />`);
     }
   }
 
-  parts.push(`<polygon points="600,600 750,750 600,900" fill="${COLOR_META.red.hex}" stroke="#1e293b" stroke-width="4" />`);
-  parts.push(`<polygon points="600,600 900,600 750,750" fill="${COLOR_META.green.hex}" stroke="#1e293b" stroke-width="4" />`);
-  parts.push(`<polygon points="900,600 900,900 750,750" fill="${COLOR_META.yellow.hex}" stroke="#1e293b" stroke-width="4" />`);
-  parts.push(`<polygon points="600,900 900,900 750,750" fill="${COLOR_META.blue.hex}" stroke="#1e293b" stroke-width="4" />`);
-  parts.push('<circle cx="750" cy="750" r="46" fill="#fef08a" stroke="#b45309" stroke-width="6" />');
-  parts.push('<text x="750" y="766" text-anchor="middle" font-size="46">👑</text>');
+  parts.push(`<polygon points="600,600 750,750 600,900" fill="url(#yardRed)" stroke="#1e293b" stroke-width="4" />`);
+  parts.push(`<polygon points="600,600 900,600 750,750" fill="url(#yardGreen)" stroke="#1e293b" stroke-width="4" />`);
+  parts.push(`<polygon points="900,600 900,900 750,750" fill="url(#yardYellow)" stroke="#1e293b" stroke-width="4" />`);
+  parts.push(`<polygon points="600,900 900,900 750,750" fill="url(#yardBlue)" stroke="#1e293b" stroke-width="4" />`);
+  parts.push('<circle cx="750" cy="750" r="52" fill="url(#homeCrownMedallion)" stroke="#78350f" stroke-width="6" />');
+  parts.push('<text x="750" y="766" text-anchor="middle" font-size="48">👑</text>');
 
   parts.push('</svg>');
   return parts.join('');
@@ -183,13 +203,14 @@ export class LudoBoardUI {
     this.podEls = new Map();
     this.bubbleTimers = new Map();
     this.diceAnimTimer = null;
+    this.rollingColor = null;
     this.burstTimer = null;
     this.buildDom();
   }
 
   buildDom() {
     this.root.innerHTML = `
-      <div class="board-screen">
+      <div class="board-screen" id="boardScreenWrap">
         <header class="board-topbar">
           <button type="button" class="icon-btn" id="btnBoardSettings" title="Settings">
             <span>⚙️</span>
@@ -211,7 +232,9 @@ export class LudoBoardUI {
         <div class="board-stage-wrap">
           <div class="board-frame">
             ${buildLudoBoardSvg()}
+            <div class="trail-layer" id="trailLayer"></div>
             <div class="tokens-layer" id="tokensLayer"></div>
+            <div class="board-shockwave hidden" id="boardShockwave"></div>
             <div class="board-burst hidden" id="boardBurstBadge"></div>
             <div class="chat-bubble pos-tl hidden" id="bubble-red"></div>
             <div class="chat-bubble pos-tr hidden" id="bubble-green"></div>
@@ -238,12 +261,20 @@ export class LudoBoardUI {
           <button type="button" class="open-chat-btn" id="btnOpenGameChat">💬 Chat</button>
         </div>
 
-        <div class="board-status-banner" id="boardStatusBanner">Tap dice to roll</div>
+        <div class="board-status-banner" id="boardStatusBanner">
+          <span class="status-dot" id="boardStatusDot"></span>
+          <span id="boardStatusText">Tap dice to roll</span>
+        </div>
       </div>
     `;
 
+    this.boardScreenWrap = this.root.querySelector('#boardScreenWrap');
+    this.trailLayer = this.root.querySelector('#trailLayer');
     this.tokensLayer = this.root.querySelector('#tokensLayer');
+    this.shockwaveEl = this.root.querySelector('#boardShockwave');
     this.statusBanner = this.root.querySelector('#boardStatusBanner');
+    this.statusDotEl = this.root.querySelector('#boardStatusDot');
+    this.statusTextEl = this.root.querySelector('#boardStatusText');
     this.soundIcon = this.root.querySelector('#boardSoundIcon');
     this.burstEl = this.root.querySelector('#boardBurstBadge');
     this.onlineChatStrip = this.root.querySelector('#onlineChatStrip');
@@ -334,7 +365,7 @@ export class LudoBoardUI {
       </div>
     `;
     return `
-      <div class="player-pod ${side}" id="pod-${color}">
+      <div class="player-pod pod-${color} ${side}" id="pod-${color}">
         ${side === 'left' ? `${cardHtml}${diceHtml}` : `${diceHtml}${cardHtml}`}
       </div>
     `;
@@ -385,6 +416,7 @@ export class LudoBoardUI {
     }
 
     const isOnline = state.mode === 'online';
+    this.boardScreenWrap?.classList.toggle('is-online-match', isOnline);
     this.onlineChatStrip.classList.toggle('hidden', !isOnline);
     this.openChatBtn.textContent = unreadChat > 0 ? `💬 ${unreadChat}` : '💬 Chat';
     if (this.gameMicBtn) {
@@ -499,10 +531,14 @@ export class LudoBoardUI {
       }
 
       const canClickDice = isTurn && state.phase === 'ROLL' && !player.isAi && isAllowedLocal;
+      const isDiceRolling = isTurn && state.phase === 'ROLLING';
       diceBtn.disabled = !canClickDice;
       diceBtn.classList.toggle('can-roll', canClickDice);
-      const shownVal = isTurn ? (state.diceValue || 6) : 1;
-      renderDiceFaces(diceFace, shownVal, isTurn && state.phase === 'ROLLING');
+      diceBtn.classList.toggle('rolling', isDiceRolling);
+      if (!(isDiceRolling && this.rollingColor === color)) {
+        const shownVal = isTurn ? (state.diceValue || 6) : 1;
+        renderDiceFaces(diceFace, shownVal, isDiceRolling);
+      }
     }
 
     const movableSet = new Set(legalMoves.map((m) => `${currentColor}_${m.tokenIdx}`));
@@ -523,26 +559,60 @@ export class LudoBoardUI {
       el.classList.toggle('finished-pawn', item.prog === 56);
     }
 
-    this.statusBanner.textContent = state.lastEvent?.message || 'Your turn';
+    if (this.statusDotEl && this.statusTextEl) {
+      this.statusDotEl.style.background = COLOR_META[currentColor]?.hex || '#facc15';
+      this.statusTextEl.textContent = state.lastEvent?.message || 'Your turn';
+    }
   }
 
   animateDice(color, onTick) {
     clearInterval(this.diceAnimTimer);
+    this.rollingColor = color;
+    const boxEl = this.diceEls.get(color);
     const faceEl = this.root.querySelector(`#diceFace-${color}`);
     if (!faceEl) return;
+    if (boxEl) {
+      boxEl.classList.remove('landed', 'six-hit');
+      boxEl.classList.add('rolling');
+    }
     let frame = 0;
+    const startFace = 1 + Math.floor(Math.random() * 6);
+    renderDiceFaces(faceEl, startFace, true);
     this.diceAnimTimer = setInterval(() => {
       frame += 1;
       const rnd = 1 + ((frame * 2 + Math.floor(Math.random() * 5)) % 6);
       renderDiceFaces(faceEl, rnd, true);
       if (onTick) onTick(frame);
-    }, 85);
+    }, 68);
   }
 
   stopDiceAnimation(color, finalValue) {
     clearInterval(this.diceAnimTimer);
+    this.diceAnimTimer = null;
+    this.rollingColor = null;
+    const boxEl = this.diceEls.get(color);
     const faceEl = this.root.querySelector(`#diceFace-${color}`);
+    if (boxEl) {
+      boxEl.classList.remove('rolling', 'landed', 'six-hit');
+      void boxEl.offsetWidth;
+      boxEl.classList.add('landed');
+      if (finalValue === 6) boxEl.classList.add('six-hit');
+      setTimeout(() => boxEl.classList.remove('landed', 'six-hit'), 520);
+    }
     if (faceEl) renderDiceFaces(faceEl, finalValue, false);
+  }
+
+  showStepTrail(points, color) {
+    if (!this.trailLayer) return;
+    const hex = COLOR_META[color]?.light || '#fde047';
+    this.trailLayer.innerHTML = points.map((pt, idx) => {
+      const frac = (idx + 1) / (points.length + 1);
+      return `<span class="step-trail-dot" style="left:${(pt[0] / 15) * 100}%;top:${(pt[1] / 15) * 100}%;background:${hex};opacity:${(0.45 * frac).toFixed(2)};transform:translate(-50%,-50%) scale(${(0.55 + 0.45 * frac).toFixed(2)})"></span>`;
+    }).join('');
+  }
+
+  clearStepTrail() {
+    if (this.trailLayer) this.trailLayer.innerHTML = '';
   }
 
   pulseTokenHop(color, tokenIdx) {
@@ -559,9 +629,16 @@ export class LudoBoardUI {
     this.burstEl.style.top = `${(y / 15) * 100}%`;
     this.burstEl.textContent = label;
     this.burstEl.className = `board-burst ${isCapture ? 'is-cut' : 'is-home'}`;
+    if (this.shockwaveEl) {
+      this.shockwaveEl.style.left = `${(x / 15) * 100}%`;
+      this.shockwaveEl.style.top = `${(y / 15) * 100}%`;
+      this.shockwaveEl.className = `board-shockwave ${isCapture ? 'is-cut' : 'is-home'}`;
+      void this.shockwaveEl.offsetWidth;
+    }
     this.burstTimer = setTimeout(() => {
       this.burstEl.classList.add('hidden');
-    }, 750);
+      if (this.shockwaveEl) this.shockwaveEl.classList.add('hidden');
+    }, 780);
   }
 
   showChatBubble(color, senderName, text) {

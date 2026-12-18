@@ -1,11 +1,15 @@
 package com.ludoking.remote.pro.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,13 +26,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +71,7 @@ import com.ludoking.remote.pro.model.TurnPhase
 import com.ludoking.remote.pro.viewmodel.AnimatingPawn
 import com.ludoking.remote.pro.viewmodel.BoardBurst
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -167,14 +177,16 @@ fun LudoBoardCanvas(
                     isReturn -> returningPawn!!.hopScale
                     else -> 1f
                 }
+                val hoverLift = if (pawn.movable && !isAnim) cell * 0.14f * ((pulse - 0.92f) / 0.26f) else 0f
                 val bmp = if (!readOnlyMirror && avatarBitmap != null && avatarColor == pawn.color) avatarBitmap else null
                 drawGlossyPawn(
-                    center = Offset(pawn.x * cell, pawn.y * cell),
-                    radius = cell * 0.36f * pawn.scale * hopFactor,
+                    center = Offset(pawn.x * cell, pawn.y * cell - hoverLift),
+                    radius = cell * 0.37f * pawn.scale * hopFactor,
                     color = pawn.color,
                     movable = pawn.movable,
                     pulse = pulse,
-                    photoBitmap = bmp
+                    photoBitmap = bmp,
+                    liftPx = hoverLift
                 )
             }
 
@@ -363,8 +375,9 @@ private fun DrawScope.drawCornerYard(
         Offset(x + 3.95f * cell, y + 3.95f * cell)
     )
     for (pt in sockets) {
-        drawCircle(color = Color(color.primaryHex).copy(alpha = 0.22f), radius = cell * 0.56f, center = pt)
-        drawCircle(color = Color(color.primaryHex), radius = cell * 0.56f, center = pt, style = Stroke(width = 3f))
+        drawCircle(color = Color(color.primaryHex).copy(alpha = 0.24f), radius = cell * 0.56f, center = pt)
+        drawCircle(color = Color.White.copy(alpha = 0.55f), radius = cell * 0.44f, center = Offset(pt.x - cell * 0.05f, pt.y - cell * 0.05f))
+        drawCircle(color = Color(color.primaryHex), radius = cell * 0.56f, center = pt, style = Stroke(width = 3.2f))
     }
 }
 
@@ -435,40 +448,60 @@ private fun DrawScope.drawGlossyPawn(
     color: PlayerColor,
     movable: Boolean,
     pulse: Float,
-    photoBitmap: ImageBitmap?
+    photoBitmap: ImageBitmap?,
+    liftPx: Float = 0f
 ) {
-    // 3D Drop shadow
+    // 3D Ground Drop Shadow (shifts slightly further away when lifted)
     drawCircle(
-        color = Color.Black.copy(alpha = 0.42f),
-        radius = radius * 1.06f,
-        center = Offset(center.x + radius * 0.12f, center.y + radius * 0.24f)
+        color = Color.Black.copy(alpha = if (liftPx > 0f) 0.32f else 0.44f),
+        radius = radius * (1.06f - liftPx * 0.01f),
+        center = Offset(center.x + radius * 0.10f, center.y + radius * 0.28f + liftPx * 0.65f)
     )
 
     if (movable) {
         drawCircle(
-            color = Color(0xFFFACC15),
-            radius = radius * 1.35f * pulse,
+            color = Color(0xFFFDE047),
+            radius = radius * 1.38f * pulse,
             center = center,
-            style = Stroke(width = radius * 0.22f)
+            style = Stroke(width = radius * 0.24f)
+        )
+        drawCircle(
+            color = Color(0x55FACC15),
+            radius = radius * 1.56f * pulse,
+            center = center,
+            style = Stroke(width = radius * 0.10f)
         )
     }
 
-    // Outer white ring collar
-    drawCircle(color = Color.White, radius = radius, center = center)
+    // 3D Base Pedestal Skirt Collar
+    drawCircle(
+        brush = Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1))),
+        radius = radius * 1.02f,
+        center = Offset(center.x, center.y + radius * 0.08f)
+    )
+    drawCircle(
+        color = Color(color.darkHex).copy(alpha = 0.72f),
+        radius = radius * 1.02f,
+        center = Offset(center.x, center.y + radius * 0.08f),
+        style = Stroke(width = radius * 0.10f)
+    )
 
-    // 3D metallic shaded pawn body
+    // White inner rim
+    drawCircle(color = Color.White, radius = radius * 0.94f, center = center)
+
+    // 3D metallic shaded pawn dome
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(Color(color.lightHex), Color(color.primaryHex), Color(color.darkHex)),
-            center = Offset(center.x - radius * 0.28f, center.y - radius * 0.3f),
-            radius = radius * 1.18f
+            center = Offset(center.x - radius * 0.28f, center.y - radius * 0.32f),
+            radius = radius * 1.2f
         ),
-        radius = radius * 0.85f,
+        radius = radius * 0.84f,
         center = center
     )
 
     if (photoBitmap != null) {
-        val capR = radius * 0.56f
+        val capR = radius * 0.57f
         val clipCircle = Path().apply {
             addOval(Rect(center.x - capR, center.y - capR, center.x + capR, center.y + capR))
         }
@@ -483,21 +516,32 @@ private fun DrawScope.drawGlossyPawn(
             color = Color(0xFFFDE047),
             radius = capR,
             center = center,
-            style = Stroke(width = 1.6f)
+            style = Stroke(width = 1.8f)
         )
     } else {
         drawCircle(
-            color = Color.White.copy(alpha = 0.9f),
-            radius = radius * 0.38f,
+            color = Color.White.copy(alpha = 0.94f),
+            radius = radius * 0.40f,
             center = center
         )
         drawCircle(
-            color = Color(color.darkHex).copy(alpha = 0.58f),
-            radius = radius * 0.38f,
+            color = Color(color.darkHex).copy(alpha = 0.65f),
+            radius = radius * 0.40f,
             center = center,
-            style = Stroke(width = 1.4f)
+            style = Stroke(width = 1.5f)
         )
     }
+
+    // Top-left specular 3D glass arc highlight
+    drawArc(
+        color = Color.White.copy(alpha = 0.55f),
+        startAngle = 205f,
+        sweepAngle = 90f,
+        useCenter = false,
+        topLeft = Offset(center.x - radius * 0.72f, center.y - radius * 0.74f),
+        size = Size(radius * 1.44f, radius * 1.44f),
+        style = Stroke(width = radius * 0.14f)
+    )
 }
 
 private fun computePlacedPawns(
@@ -619,45 +663,81 @@ fun LudoDiceBox(
     val inf = rememberInfiniteTransition(label = "dice_anim")
     val pulseScale by inf.animateFloat(
         initialValue = 1f,
-        targetValue = if (canRoll) 1.09f else 1f,
-        animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
+        targetValue = if (canRoll) 1.10f else 1f,
+        animationSpec = infiniteRepeatable(tween(480, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "dice_pulse"
     )
     val spinAngle by inf.animateFloat(
         initialValue = 0f,
-        targetValue = if (rolling) 360f else 0f,
-        animationSpec = infiniteRepeatable(tween(240), RepeatMode.Restart),
+        targetValue = if (rolling) 720f else 0f,
+        animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Restart),
         label = "dice_spin"
     )
     val tiltX by inf.animateFloat(
-        initialValue = -22f,
-        targetValue = 22f,
-        animationSpec = infiniteRepeatable(tween(170), RepeatMode.Reverse),
+        initialValue = -34f,
+        targetValue = 34f,
+        animationSpec = infiniteRepeatable(tween(145, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "dice_tilt_x"
     )
+    val rollHop by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = if (rolling) 1f else 0f,
+        animationSpec = infiniteRepeatable(tween(160, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "dice_hop"
+    )
+
+    // Springy landing pop when dice stops tumbling
+    var wasRolling by remember { mutableStateOf(false) }
+    val landPop = remember { Animatable(1f) }
+    LaunchedEffect(rolling, value) {
+        if (wasRolling && !rolling) {
+            landPop.snapTo(1.26f)
+            landPop.animateTo(
+                1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            )
+        }
+        wasRolling = rolling
+    }
 
     val pips = DICE_PIPS[value.coerceIn(1, 6)] ?: DICE_PIPS[1]!!
     val pipColor = Color(color.darkHex)
-    val borderColor = if (canRoll) Color(0xFFFACC15) else Color(0xFFCBD5E1)
+    val isSixHit = !rolling && value == 6 && !canRoll
+    val borderColor = when {
+        rolling -> Color(0xFFFDE047)
+        canRoll -> Color(0xFFFACC15)
+        isSixHit -> Color(0xFFFBBF24)
+        else -> Color(0xFF94A3B8)
+    }
+    val combinedScale = (if (rolling) 1.12f + 0.08f * rollHop else if (canRoll) pulseScale else 1f) * landPop.value
 
+    // Outer glow pedestal + 3D extruded ivory cube
     Box(
         modifier = modifier
-            .size(48.dp)
-            .scale(if (canRoll) pulseScale else 1f)
+            .size(50.dp)
+            .scale(combinedScale)
             .graphicsLayer {
                 if (rolling) {
                     rotationZ = spinAngle
                     rotationX = tiltX
-                    rotationY = -tiltX
-                    cameraDistance = 12f * density
+                    rotationY = -tiltX * 0.85f
+                    translationY = -7.dp.toPx() * abs(sin(rollHop * PI)).toFloat()
+                    cameraDistance = 14f * density
                 }
             }
-            .shadow(6.dp, RoundedCornerShape(12.dp))
+            .shadow(if (canRoll || rolling) 12.dp else 5.dp, RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (canRoll || rolling) Color(0xFFB45309) else Color(0xFF94A3B8))
+            .padding(bottom = 3.5.dp) // 3D bottom lip extrusion!
             .clip(RoundedCornerShape(12.dp))
             .background(
-                Brush.linearGradient(listOf(Color.White, Color(0xFFE2E8F0)))
+                Brush.linearGradient(
+                    colors = listOf(Color.White, Color(0xFFF8FAFC), Color(0xFFE2E8F0)),
+                    start = Offset(0f, 0f),
+                    end = Offset(100f, 120f)
+                )
             )
-            .border(2.5.dp, borderColor, RoundedCornerShape(12.dp))
+            .border(if (canRoll || rolling) 2.5.dp else 1.5.dp, borderColor, RoundedCornerShape(12.dp))
             .clickable(enabled = canRoll) { onClick() }
             .padding(6.dp),
         contentAlignment = Alignment.Center
@@ -668,17 +748,24 @@ fun LudoDiceBox(
         ) {
             for (r in 0..2) {
                 Row(
-                    modifier = Modifier.fillMaxSize().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     for (c in 0..2) {
                         val idx = r * 3 + c
+                        val active = pips.contains(idx)
                         Box(
                             modifier = Modifier
-                                .size(7.dp)
+                                .size(7.5.dp)
                                 .clip(CircleShape)
-                                .background(if (pips.contains(idx)) pipColor else Color.Transparent)
+                                .background(
+                                    if (active) {
+                                        Brush.radialGradient(listOf(Color(color.primaryHex), pipColor))
+                                    } else {
+                                        Brush.radialGradient(listOf(Color.Transparent, Color.Transparent))
+                                    }
+                                )
                         )
                     }
                 }
