@@ -118,6 +118,7 @@ class HybridRelayClient(
         var buf: ByteArray = ByteArray(0)
         var packetId: Int = 10
         var pingRunnable: Runnable? = null
+        var failCount: Int = 0
     }
 
     private val mqttConns = MQTT_BROKERS.mapIndexed { idx, (name, url) ->
@@ -492,6 +493,7 @@ class HybridRelayClient(
                     when (pkt) {
                         is MqttPacket.ConnAck -> {
                             if (pkt.returnCode == 0) {
+                                conn.failCount = 0
                                 conn.packetId = (conn.packetId % 60000) + 1
                                 webSocket.send(MqttCodec.encodeSubscribe(conn.packetId, subTopic).toByteString())
                                 conn.ready = true
@@ -537,7 +539,9 @@ class HybridRelayClient(
         conn.pingRunnable?.let { mainHandler.removeCallbacks(it) }
         notifyStatus()
         if (!closed.get()) {
-            mainHandler.postDelayed({ startMqttConn(conn) }, 2800)
+            conn.failCount = (conn.failCount + 1).coerceAtMost(4)
+            val backoffMs = (2500L * conn.failCount).coerceAtMost(12_000L)
+            mainHandler.postDelayed({ startMqttConn(conn) }, backoffMs)
         }
     }
 

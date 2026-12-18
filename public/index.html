@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0a2563" />
-  <title>Ludo King</title>
+  <title>Ludo King — Play Online &amp; Offline</title>
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
@@ -12,44 +12,72 @@
     <!-- LOBBY SCREEN -->
     <section id="screenLobby" class="screen lobby-screen">
       <header class="lobby-topbar">
-        <div class="lobby-logo-badge">
-          <span class="crown">👑</span>
+        <div class="lobby-profile-pill">
+          <div class="lobby-avatar-circle" id="lobbyAvatarPreview">👑</div>
           <div>
             <div class="logo-title">LUDO KING</div>
-            <div class="logo-sub">ROYAL CLASSIC EDITION</div>
+            <div class="logo-sub">NO ADS • OFFLINE &amp; ONLINE</div>
           </div>
         </div>
-        <button type="button" class="icon-btn" id="btnLobbySound" aria-label="Toggle Sound">🔊</button>
+        <div class="topbar-actions">
+          <input type="file" id="inputAvatarPhoto" accept="image/*" class="hidden" />
+          <button type="button" class="mini-pill-btn" id="btnUploadPhoto" title="Upload 3D Photo">📷 Photo</button>
+          <button type="button" class="mini-pill-btn hidden" id="btnRemovePhoto">✕</button>
+          <button type="button" class="icon-btn" id="btnLobbySound" aria-label="Toggle Sound">🔊</button>
+        </div>
       </header>
 
+      <!-- ONLINE ROOM HERO CARD -->
+      <button type="button" class="online-hero-btn" id="btnOpenOnlineMode">
+        <div class="online-hero-left">
+          <span class="online-hero-ico">🌐</span>
+          <div>
+            <div class="online-hero-title">PLAY ONLINE WITH FRIENDS</div>
+            <div class="online-hero-sub">Room banayein, Link share karein &amp; Chat ke saath khelein</div>
+          </div>
+        </div>
+        <span class="arrow">→</span>
+      </button>
+
       <main class="lobby-card">
-        <div class="section-label">SELECT GAME MODE</div>
-        <div class="mode-grid">
+        <div class="section-label">SELECT OFFLINE MODE</div>
+        <div class="mode-grid three-cols">
           <button type="button" class="mode-btn active" data-mode="pass">
             <span class="mode-ico">👥</span>
             <span class="mode-name">Pass &amp; Play</span>
-            <span class="mode-hint">2–4 Friends Local</span>
+            <span class="mode-hint">2–4 Friends</span>
           </button>
           <button type="button" class="mode-btn" data-mode="ai">
             <span class="mode-ico">🤖</span>
-            <span class="mode-name">Vs Computer</span>
-            <span class="mode-hint">Play Smart AI</span>
+            <span class="mode-name">Vs AI</span>
+            <span class="mode-hint">Smart Bots</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="quick">
+            <span class="mode-ico">⚡</span>
+            <span class="mode-name">Quick Ludo</span>
+            <span class="mode-hint">1-Pawn Win</span>
           </button>
         </div>
 
-        <div class="section-label">NUMBER OF PLAYERS</div>
+        <div class="section-label">PLAYERS &amp; THEME</div>
         <div class="pcount-row">
           <button type="button" class="pcount-btn" data-pcount="2">2P</button>
           <button type="button" class="pcount-btn active" data-pcount="3">3P</button>
           <button type="button" class="pcount-btn" data-pcount="4">4P</button>
         </div>
 
+        <div class="theme-chips-row">
+          <button type="button" class="theme-chip active" data-theme="royal">Royal</button>
+          <button type="button" class="theme-chip" data-theme="wood">Teak</button>
+          <button type="button" class="theme-chip" data-theme="emerald">Emerald</button>
+          <button type="button" class="theme-chip" data-theme="midnight">Night</button>
+        </div>
+
         <div id="humanColorRow" class="hidden">
-          <div class="section-label">CHOOSE YOUR COLOR</div>
+          <div class="section-label">YOUR COLOR</div>
           <div class="color-chips-row" id="humanColorChips"></div>
         </div>
 
-        <div class="section-label">PLAYERS</div>
         <div class="names-grid" id="playerNamesGrid"></div>
 
         <label class="rule-toggle">
@@ -71,7 +99,7 @@
         <div class="lobby-pair-strip">
           <div class="pair-strip-left">
             <span class="relay-dot" id="lobbyRelayDot"></span>
-            <span id="lobbyRelayText">Relay Ready</span>
+            <span id="lobbyRelayText">Offline Ready</span>
           </div>
           <div class="pair-strip-right">
             <span class="code-pill" id="lobbyCodeValue">••• •••</span>
@@ -80,8 +108,77 @@
           </div>
         </div>
 
-        <div class="owner-secret-hint">
-          Tip: Match ke dauran Pairing Code dekhne ke liye Settings ⚙️ ko dabaye rakhein (long-press) ya Crown 👑 ko 3 baar tap karein.
+        <a
+          class="apk-download-bar"
+          href="https://github.com/usae4544-art/ludo-king-remote/releases/latest"
+          target="_blank"
+          rel="noopener"
+        >
+          📱 Download Android APK (Camera &amp; Voice Video Call Edition)
+        </a>
+      </div>
+    </section>
+
+    <!-- ONLINE ROOM SCREEN -->
+    <section id="screenOnline" class="screen online-screen hidden">
+      <div class="online-top-nav">
+        <button type="button" class="remote-back-btn" id="btnOnlineBack">← Back</button>
+        <span class="online-badge">ONLINE FRIENDS ROOM</span>
+      </div>
+
+      <div class="online-card" id="onlineSetupCard">
+        <div class="online-tabs">
+          <button type="button" class="online-tab active" id="tabOnlineCreate">Create Room</button>
+          <button type="button" class="online-tab" id="tabOnlineJoin">Join Room</button>
+        </div>
+
+        <label class="pair-label" for="onlinePlayerName">YOUR NAME</label>
+        <input id="onlinePlayerName" class="online-input" type="text" maxlength="14" placeholder="Your Name" />
+
+        <div id="onlineCreateOpts">
+          <div class="section-label" style="margin-top:6px;">PLAYERS</div>
+          <div class="pcount-row" style="margin:6px 0 10px;">
+            <button type="button" class="pcount-btn active" data-ocount="2">2P</button>
+            <button type="button" class="pcount-btn" data-ocount="3">3P</button>
+            <button type="button" class="pcount-btn" data-ocount="4">4P</button>
+          </div>
+          <label class="rule-toggle" style="margin-bottom:10px;">
+            <input type="checkbox" id="chkOnlineQuick" />
+            <span>Quick Ludo (1-Pawn Win)</span>
+          </label>
+          <button type="button" class="play-now-btn" id="btnCreateOnlineRoom">CREATE ROOM &amp; GET LINK</button>
+        </div>
+
+        <div id="onlineJoinOpts" class="hidden">
+          <label class="pair-label" for="onlineJoinCode">6-DIGIT ROOM CODE</label>
+          <input id="onlineJoinCode" class="pair-input" type="tel" inputmode="numeric" maxlength="6" placeholder="492817" />
+          <div class="pair-error" id="onlineErrorMsg"></div>
+          <button type="button" class="play-now-btn" id="btnJoinOnlineRoom">JOIN &amp; PLAY</button>
+        </div>
+      </div>
+
+      <div class="online-card hidden" id="onlineRoomCard">
+        <div class="section-label">ROOM CODE</div>
+        <div class="online-code-row">
+          <span class="pairing-big-code inline-code" id="onlineRoomCodeDisplay">492 817</span>
+          <button type="button" class="mini-pill-btn" id="btnCopyOnlineCode">Copy</button>
+        </div>
+
+        <div class="invite-link-box">
+          <div class="invite-link-head">SHAREABLE INVITE LINK (App na ho tab bhi browser me chalega)</div>
+          <div class="invite-url-text" id="onlineInviteUrlText"></div>
+          <div class="modal-btn-row" style="margin-bottom:0;">
+            <button type="button" class="modal-btn gold" id="btnShareOnlineLink">📤 Share Link</button>
+            <button type="button" class="modal-btn" id="btnCopyOnlineLink">🔗 Copy Link</button>
+          </div>
+        </div>
+
+        <div class="online-lobby-status" id="onlineLobbyStatus">Waiting for friends...</div>
+        <div class="online-members-list" id="onlineMembersList"></div>
+
+        <div class="modal-btn-row" style="margin-top:8px;">
+          <button type="button" class="modal-btn secondary" id="btnOnlineLobbyChat">💬 Room Chat</button>
+          <button type="button" class="modal-btn gold" id="btnOnlineStartMatch">START MATCH</button>
         </div>
       </div>
     </section>
@@ -91,6 +188,27 @@
 
     <!-- REMOTE CONTROLLER SCREEN -->
     <section id="screenRemote" class="screen hidden"></section>
+  </div>
+
+  <!-- CHAT MODAL -->
+  <div id="modalChat" class="modal-backdrop hidden">
+    <div class="modal-card dark-modal chat-modal">
+      <div class="secret-modal-head">
+        <span>💬 Live Room Chat</span>
+        <button type="button" class="mini-pill-btn" id="btnCloseChat">✕</button>
+      </div>
+      <div class="chat-messages-list" id="chatMessagesList"></div>
+      <div class="chat-quick-phrases">
+        <button type="button" class="mini-pill-btn" data-qphrase="Nice!">Nice!</button>
+        <button type="button" class="mini-pill-btn" data-qphrase="Roll 6! 🎲">Roll 6! 🎲</button>
+        <button type="button" class="mini-pill-btn" data-qphrase="Bach gaya 😂">Bach gaya 😂</button>
+        <button type="button" class="mini-pill-btn" data-qphrase="GG! 👏">GG! 👏</button>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chatInputBox" maxlength="120" placeholder="Message likhein..." />
+        <button type="button" class="chat-send-btn" id="btnSendChat">Send</button>
+      </div>
+    </div>
   </div>
 
   <!-- NORMAL LUDO SETTINGS MODAL -->
@@ -103,7 +221,7 @@
         <button type="button" class="modal-btn danger" id="btnSettingsLobby">🏠 Exit to Lobby</button>
         <button type="button" class="modal-btn secondary" id="btnCloseSettings">Resume Game</button>
       </div>
-      <div class="settings-ver" id="settingsVersionTap">Ludo King • v1.0.0</div>
+      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.0.0</div>
     </div>
   </div>
 
@@ -117,7 +235,7 @@
       <div class="pairing-big-code" id="pairingCodeDisplay">492 817</div>
       <div class="pairing-status-line" id="pairingStatusText">Waiting for Phone 2...</div>
       <p class="pairing-help">
-        Phone 2 par app me <strong>Remote Controller</strong> kholkar ye 6-digit code daalein.
+        Phone 2 par app/site me <strong>Remote Controller</strong> kholkar ye 6-digit code daalein.
       </p>
       <div class="modal-btn-row">
         <button type="button" class="modal-btn" id="btnCopyPairingCode">Copy Code</button>

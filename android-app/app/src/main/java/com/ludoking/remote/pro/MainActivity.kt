@@ -1,6 +1,7 @@
 package com.ludoking.remote.pro
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -60,8 +61,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun shareOnlineInvite() {
+        val shareText = vm.buildShareInviteText()
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Ludo King Online Room Invite")
+            putExtra(Intent.EXTRA_TEXT, shareText)
+        }
+        startActivity(Intent.createChooser(intent, "Share Room Link"))
+    }
+
+    private fun handleDeepLink(intent: Intent?) {
+        val roomParam = intent?.data?.getQueryParameter("room")?.filter { it.isDigit() }
+        if (!roomParam.isNullOrEmpty() && roomParam.length == 6) {
+            vm.openOnlineRoomWithCode(roomParam)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleDeepLink(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleDeepLink(intent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -83,6 +107,8 @@ class MainActivity : ComponentActivity() {
                         AppRoute.HOME -> HomeScreen(
                             state = state,
                             onEditProfile = vm::updateProfile,
+                            onUploadAvatarPhoto = vm::uploadAvatarPhoto,
+                            onRemoveAvatarPhoto = vm::removeAvatarPhoto,
                             onSelectTheme = vm::selectTheme,
                             onToggleSound = vm::toggleSound,
                             onUpdateSetup = vm::updateSetup,
@@ -139,12 +165,15 @@ class MainActivity : ComponentActivity() {
 
                         AppRoute.ONLINE_ROOM -> OnlineRoomScreen(
                             state = state.onlineUi,
+                            inviteUrl = vm.getOnlineRoomInviteUrl(),
                             onBack = vm::closeOnlineRoomScreen,
                             onUpdateUi = vm::updateOnlineUi,
                             onCreateRoom = vm::createOnlineRoom,
                             onJoinRoom = vm::joinOnlineRoom,
                             onStartMatch = vm::startOnlineMatch,
                             onCopyCode = vm::copyCode,
+                            onCopyInviteLink = { vm.copyCode(vm.getOnlineRoomInviteUrl()) },
+                            onShareInviteLink = { shareOnlineInvite() },
                             onRequestAvPermissions = { requestAvPermissions() },
                             onToggleMic = vm::toggleOnlineMic,
                             onToggleCam = vm::toggleOnlineCam,

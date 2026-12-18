@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0a2563" />
-  <title>Ludo King</title>
+  <title>Ludo King — Play Online &amp; Offline</title>
   <style>
 :root {
   --bg-deep: #071947;
@@ -37,6 +37,16 @@ body {
   color: var(--ink);
 }
 
+body[data-theme="wood"] {
+  background: radial-gradient(circle at 50% 18%, #7c441c 0%, #44220a 60%, #241004 100%);
+}
+body[data-theme="emerald"] {
+  background: radial-gradient(circle at 50% 18%, #047857 0%, #064e3b 60%, #022c22 100%);
+}
+body[data-theme="midnight"] {
+  background: radial-gradient(circle at 50% 18%, #312e81 0%, #111827 60%, #030712 100%);
+}
+
 .hidden {
   display: none !important;
 }
@@ -59,13 +69,13 @@ body {
 }
 
 .icon-btn {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 12px;
   border: 2px solid rgba(250, 204, 21, 0.55);
   background: rgba(9, 25, 68, 0.85);
   color: #fff;
-  font-size: 19px;
+  font-size: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -79,33 +89,58 @@ body {
 
 /* ============ LOBBY SCREEN ============ */
 .lobby-screen {
-  padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
   justify-content: space-between;
   overflow-y: auto;
-  gap: 10px;
+  gap: 9px;
 }
 
 .lobby-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
-.lobby-logo-badge {
+.lobby-profile-pill {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 
-.lobby-logo-badge .crown {
-  font-size: 32px;
-  filter: drop-shadow(0 2px 6px rgba(250, 204, 21, 0.6));
+.lobby-avatar-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #facc15, #d97706);
+  border: 2px solid #fef08a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.lobby-avatar-img,
+.pod-photo-img,
+.token-photo-cap {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .logo-title {
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 900;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   background: linear-gradient(180deg, #fff6b3 0%, #facc15 55%, #d97706 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -113,25 +148,50 @@ body {
 }
 
 .logo-sub {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.8px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
   color: #bfdbfe;
 }
 
-.lobby-card {
-  background: linear-gradient(180deg, rgba(16, 48, 120, 0.94), rgba(8, 25, 68, 0.96));
-  border: 2px solid rgba(250, 204, 21, 0.45);
-  border-radius: 20px;
-  padding: 14px;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+.online-hero-btn {
+  width: 100%;
+  border-radius: 16px;
+  border: 2px solid #facc15;
+  background: linear-gradient(90deg, #7c3aed 0%, #2563eb 100%);
+  color: #fff;
+  padding: 10px 14px;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.45);
+  text-align: left;
+}
+
+.online-hero-left {
+  display: flex;
+  align-items: center;
   gap: 10px;
 }
 
+.online-hero-ico { font-size: 24px; }
+.online-hero-title { font-size: 13px; font-weight: 900; }
+.online-hero-sub { font-size: 10px; color: #e0e7ff; margin-top: 2px; }
+
+.lobby-card {
+  background: linear-gradient(180deg, rgba(16, 48, 120, 0.92), rgba(8, 25, 68, 0.96));
+  border: 2px solid rgba(250, 204, 21, 0.45);
+  border-radius: 18px;
+  padding: 12px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .section-label {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.2px;
   color: #fde047;
@@ -139,32 +199,31 @@ body {
 
 .mode-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 
 .mode-btn {
-  border-radius: 14px;
+  border-radius: 12px;
   border: 2px solid rgba(148, 163, 184, 0.35);
   background: rgba(15, 23, 42, 0.55);
   color: #e2e8f0;
-  padding: 10px 8px;
+  padding: 8px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   cursor: pointer;
 }
 
 .mode-btn.active {
   border-color: var(--gold);
   background: linear-gradient(180deg, rgba(234, 179, 8, 0.28), rgba(202, 138, 4, 0.14));
-  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
 }
 
-.mode-ico { font-size: 22px; }
-.mode-name { font-size: 14px; font-weight: 800; }
-.mode-hint { font-size: 11px; color: #cbd5e1; }
+.mode-ico { font-size: 20px; }
+.mode-name { font-size: 12px; font-weight: 800; }
+.mode-hint { font-size: 10px; color: #cbd5e1; }
 
 .pcount-row {
   display: grid;
@@ -173,13 +232,13 @@ body {
 }
 
 .pcount-btn {
-  height: 40px;
-  border-radius: 12px;
+  height: 36px;
+  border-radius: 10px;
   border: 2px solid rgba(148, 163, 184, 0.3);
   background: rgba(15, 23, 42, 0.55);
   color: #f8fafc;
   font-weight: 800;
-  font-size: 15px;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -187,6 +246,29 @@ body {
   border-color: var(--gold);
   background: #1d4ed8;
   color: #fef08a;
+}
+
+.theme-chips-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.theme-chip {
+  height: 30px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.65);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.theme-chip.active {
+  border-color: #facc15;
+  color: #fde047;
+  background: rgba(30, 64, 175, 0.7);
 }
 
 .color-chips-row {
@@ -197,9 +279,9 @@ body {
 
 .color-chip {
   flex: 1;
-  min-width: 64px;
-  height: 34px;
-  border-radius: 10px;
+  min-width: 60px;
+  height: 32px;
+  border-radius: 9px;
   border: 2px solid transparent;
   color: #fff;
   font-weight: 800;
@@ -211,7 +293,6 @@ body {
 .color-chip.active {
   opacity: 1;
   border-color: #fff;
-  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.6);
 }
 
 .chip-red { background: var(--red); }
@@ -222,7 +303,7 @@ body {
 .names-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 7px;
 }
 
 .name-field {
@@ -236,8 +317,8 @@ body {
 }
 
 .name-dot {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -247,7 +328,7 @@ body {
   border: none;
   background: transparent;
   color: #fff;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   outline: none;
   user-select: text;
@@ -264,36 +345,32 @@ body {
 
 .play-now-btn {
   width: 100%;
-  height: 48px;
-  border-radius: 14px;
+  height: 44px;
+  border-radius: 13px;
   border: 2px solid #fef08a;
   background: linear-gradient(180deg, #facc15 0%, #eab308 55%, #ca8a04 100%);
   color: #1e1b08;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 900;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(234, 179, 8, 0.45);
-}
-
-.play-now-btn:active {
-  transform: translateY(1px);
 }
 
 .lobby-bottom-panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .remote-launch-btn {
   width: 100%;
-  height: 46px;
-  border-radius: 14px;
+  height: 42px;
+  border-radius: 13px;
   border: 1.5px solid rgba(56, 189, 248, 0.5);
   background: linear-gradient(180deg, #111c36, #0a1020);
   color: #e0f2fe;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   padding: 0 14px;
   display: flex;
@@ -308,9 +385,9 @@ body {
   justify-content: space-between;
   background: rgba(7, 15, 36, 0.85);
   border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 12px;
-  padding: 7px 10px;
-  font-size: 12px;
+  border-radius: 11px;
+  padding: 6px 10px;
+  font-size: 11px;
 }
 
 .pair-strip-left,
@@ -344,19 +421,149 @@ body {
   background: rgba(30, 41, 59, 0.9);
   color: #e2e8f0;
   border-radius: 8px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 
-.owner-secret-hint {
-  font-size: 11px;
-  color: #93c5fd;
+.apk-download-bar {
+  display: block;
   text-align: center;
-  line-height: 1.35;
-  opacity: 0.9;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+  background: rgba(12, 74, 110, 0.25);
+  border: 1px dashed rgba(56, 189, 248, 0.45);
+  border-radius: 10px;
+  padding: 7px;
 }
+
+/* ============ ONLINE ROOM SCREEN ============ */
+.online-screen {
+  padding: 14px;
+  overflow-y: auto;
+  gap: 14px;
+}
+
+.online-top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.online-badge {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #fde047;
+}
+
+.online-card {
+  background: rgba(10, 28, 78, 0.92);
+  border: 1.5px solid rgba(250, 204, 21, 0.5);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.online-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.online-tab {
+  height: 40px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  background: rgba(6, 18, 48, 0.7);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.online-tab.active {
+  background: #facc15;
+  color: #1e1b08;
+}
+
+.online-input {
+  width: 100%;
+  height: 42px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  background: rgba(2, 6, 23, 0.75);
+  color: #fff;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  outline: none;
+  user-select: text;
+}
+
+.online-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.inline-code {
+  padding: 6px 14px;
+  font-size: 26px;
+}
+
+.invite-link-box {
+  background: rgba(2, 6, 23, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.invite-link-head {
+  font-size: 10px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+.invite-url-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #e0f2fe;
+  word-break: break-all;
+  user-select: text;
+}
+
+.online-lobby-status {
+  font-size: 12px;
+  color: #cbd5e1;
+  text-align: center;
+}
+
+.online-members-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.online-member-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(4, 14, 43, 0.75);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+.om-name { flex: 1; font-weight: 800; font-size: 13px; }
+.om-tag { font-size: 11px; font-weight: 800; color: #fde047; }
 
 /* ============ BOARD SCREEN ============ */
 .board-screen {
@@ -366,7 +573,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
 }
 
 .board-topbar {
@@ -388,7 +595,7 @@ body {
 }
 
 .board-brand .brand-text {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 900;
   letter-spacing: 1px;
   color: #fde047;
@@ -406,19 +613,15 @@ body {
   gap: 6px;
   background: rgba(8, 23, 62, 0.88);
   border: 2px solid rgba(148, 163, 184, 0.28);
-  border-radius: 14px;
+  border-radius: 13px;
   padding: 5px 7px;
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.18s ease, border-color 0.18s ease;
 }
 
-.player-pod.inactive {
-  opacity: 0.32;
-}
-
+.player-pod.inactive { opacity: 0.32; }
 .player-pod.active-turn {
   border-color: var(--gold);
   box-shadow: 0 0 14px rgba(250, 204, 21, 0.45);
-  transform: translateY(-1px);
 }
 
 .player-card {
@@ -426,7 +629,7 @@ body {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .player-avatar {
@@ -437,10 +640,11 @@ body {
   align-items: center;
   justify-content: center;
   font-weight: 900;
-  font-size: 14px;
+  font-size: 13px;
   color: #fff;
   flex-shrink: 0;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  overflow: hidden;
 }
 
 .card-red .player-avatar { background: var(--red); }
@@ -448,30 +652,10 @@ body {
 .card-yellow .player-avatar { background: #ca8a04; }
 .card-blue .player-avatar { background: var(--blue); }
 
-.player-meta {
-  min-width: 0;
-  flex: 1;
-}
-
-.player-name {
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.player-sub {
-  font-size: 10px;
-  color: #cbd5e1;
-  font-weight: 600;
-}
-
-.player-rank {
-  font-size: 12px;
-  font-weight: 900;
-  color: #fde047;
-}
+.player-meta { min-width: 0; flex: 1; }
+.player-name { font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-sub { font-size: 10px; color: #cbd5e1; font-weight: 600; }
+.player-rank { font-size: 12px; font-weight: 900; color: #fde047; }
 
 .dice-box {
   width: 44px;
@@ -488,11 +672,7 @@ body {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
 }
 
-.dice-box:disabled {
-  cursor: default;
-  opacity: 0.75;
-}
-
+.dice-box:disabled { cursor: default; opacity: 0.75; }
 .dice-box.can-roll {
   opacity: 1;
   border-color: var(--gold);
@@ -500,8 +680,8 @@ body {
 }
 
 @keyframes dicePulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
-  50% { transform: scale(1.07); box-shadow: 0 0 0 6px rgba(250, 204, 21, 0); }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
 }
 
 .dice-face {
@@ -514,26 +694,17 @@ body {
 }
 
 .dice-face.rolling {
-  animation: diceSpin 0.25s linear infinite;
+  animation: diceSpin 0.24s linear infinite;
 }
 
 @keyframes diceSpin {
-  0% { transform: rotate(0deg) scale(0.95); }
-  50% { transform: rotate(180deg) scale(1.08); }
-  100% { transform: rotate(360deg) scale(0.95); }
+  0% { transform: rotate3d(1, 1, 1, 0deg) scale(0.95); }
+  50% { transform: rotate3d(1, 1, 1, 180deg) scale(1.1); }
+  100% { transform: rotate3d(1, 1, 1, 360deg) scale(0.95); }
 }
 
-.pip {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: transparent;
-}
-
-.pip.on {
-  background: #0f172a;
-}
-
+.pip { width: 6px; height: 6px; border-radius: 50%; background: transparent; }
+.pip.on { background: #0f172a; }
 .dice-red .pip.on { background: #b91c1c; }
 .dice-green .pip.on { background: #15803d; }
 .dice-blue .pip.on { background: #1d4ed8; }
@@ -549,7 +720,7 @@ body {
 
 .board-frame {
   position: relative;
-  width: min(96vw, 490px, 58vh);
+  width: min(96vw, 490px, 54vh);
   aspect-ratio: 1 / 1;
   border-radius: 14px;
   overflow: hidden;
@@ -558,17 +729,8 @@ body {
   background: #fff;
 }
 
-.ludo-board-svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.tokens-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
+.ludo-board-svg { width: 100%; height: 100%; display: block; }
+.tokens-layer { position: absolute; inset: 0; pointer-events: none; }
 
 .ludo-token {
   position: absolute;
@@ -576,9 +738,9 @@ body {
   height: 6.1%;
   padding: 0;
   border-radius: 50%;
-  border: 2.5px solid #ffffff;
+  border: 2.2px solid #ffffff;
   transform: translate(-50%, -50%) scale(var(--tok-scale, 1));
-  transition: left 150ms ease, top 150ms ease, transform 150ms ease;
+  transition: left 145ms ease, top 145ms ease, transform 145ms ease;
   pointer-events: auto;
   cursor: pointer;
   display: flex;
@@ -586,6 +748,7 @@ body {
   justify-content: center;
   box-shadow: 0 4px 7px rgba(0, 0, 0, 0.48), inset 0 2px 3px rgba(255, 255, 255, 0.6);
   z-index: 5;
+  overflow: hidden;
 }
 
 .token-cap {
@@ -593,7 +756,6 @@ body {
   height: 48%;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .token-red { background: radial-gradient(circle at 35% 30%, #ff6b78, #d90429); }
@@ -612,19 +774,91 @@ body {
   50% { transform: translate(-50%, -58%) scale(calc(var(--tok-scale, 1) * 1.24)); }
 }
 
-.ludo-token.hopping {
-  animation: hopBounce 160ms ease;
-}
-
+.ludo-token.hopping { animation: hopBounce 160ms ease; }
 @keyframes hopBounce {
   0% { transform: translate(-50%, -50%) scale(var(--tok-scale, 1)); }
-  50% { transform: translate(-50%, -76%) scale(calc(var(--tok-scale, 1) * 1.26)); }
+  50% { transform: translate(-50%, -78%) scale(calc(var(--tok-scale, 1) * 1.26)); }
   100% { transform: translate(-50%, -50%) scale(var(--tok-scale, 1)); }
 }
+.ludo-token.finished-pawn { opacity: 0.92; pointer-events: none; }
 
-.ludo-token.finished-pawn {
-  opacity: 0.92;
+.board-burst {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff;
+  border: 2px solid #facc15;
+  z-index: 40;
   pointer-events: none;
+  animation: burstPop 0.65s ease;
+}
+
+.board-burst.is-cut { background: rgba(220, 38, 38, 0.94); }
+.board-burst.is-home { background: rgba(15, 23, 42, 0.92); }
+
+@keyframes burstPop {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  45% { transform: translate(-50%, -65%) scale(1.2); opacity: 1; }
+  100% { transform: translate(-50%, -75%) scale(1); opacity: 1; }
+}
+
+.chat-bubble {
+  position: absolute;
+  max-width: 58%;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1.5px solid #38bdf8;
+  border-radius: 12px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  z-index: 45;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.chat-bubble.pos-tl { top: 6px; left: 6px; }
+.chat-bubble.pos-tr { top: 6px; right: 6px; }
+.chat-bubble.pos-bl { bottom: 6px; left: 6px; }
+.chat-bubble.pos-br { bottom: 6px; right: 6px; }
+
+.online-chat-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(6, 17, 46, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 11px;
+  padding: 4px 8px;
+}
+
+.quick-emojis {
+  display: flex;
+  gap: 4px;
+}
+
+.qe-btn {
+  border: none;
+  background: rgba(30, 58, 138, 0.55);
+  border-radius: 8px;
+  font-size: 16px;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+
+.open-chat-btn {
+  border: none;
+  background: #0284c7;
+  color: #fff;
+  border-radius: 9px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 .board-status-banner {
@@ -643,16 +877,12 @@ body {
   width: 100%;
   height: 100%;
   background: radial-gradient(circle at 50% 0%, #161f33 0%, #090d16 58%, #04060b 100%);
-  padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
 }
 
-.remote-top-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
+.remote-top-nav { display: flex; align-items: center; justify-content: space-between; }
 
 .remote-back-btn,
 .remote-mini-btn {
@@ -660,53 +890,72 @@ body {
   background: rgba(30, 41, 59, 0.8);
   color: #f1f5f9;
   border-radius: 10px;
-  padding: 7px 12px;
-  font-size: 13px;
+  padding: 6px 10px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
 
-.remote-mini-btn.active-mode {
-  border-color: #38bdf8;
-  color: #7dd3fc;
-}
-
-.remote-badge {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: #38bdf8;
-}
+.remote-mini-btn.active-mode { border-color: #38bdf8; color: #7dd3fc; }
+.remote-badge { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #38bdf8; }
 
 .pair-card {
   margin: auto 0;
   background: rgba(15, 23, 42, 0.9);
   border: 1px solid rgba(148, 163, 184, 0.25);
   border-radius: 22px;
-  padding: 24px 18px;
+  padding: 22px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 12px;
+  gap: 10px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
 }
 
-.pair-icon { font-size: 38px; }
-.pair-card h1 { margin: 0; font-size: 22px; }
-.pair-desc { margin: 0; font-size: 13px; color: #94a3b8; line-height: 1.4; }
-.pair-label { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #7dd3fc; margin-top: 6px; }
+.radar-wrap {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.radar-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.35);
+}
+
+.radar-wrap.searching .radar-ring.r1 {
+  animation: radarWave 1.4s infinite ease-out;
+}
+.radar-wrap.searching .radar-ring.r2 {
+  animation: radarWave 1.4s 0.7s infinite ease-out;
+}
+
+@keyframes radarWave {
+  0% { transform: scale(0.45); opacity: 0.9; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+
+.pair-icon { font-size: 32px; z-index: 2; }
+.pair-card h1 { margin: 0; font-size: 20px; }
+.pair-desc { margin: 0; font-size: 12px; color: #94a3b8; line-height: 1.4; }
+.pair-label { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #7dd3fc; }
 
 .pair-input {
   width: 100%;
   max-width: 240px;
-  height: 54px;
+  height: 52px;
   border-radius: 14px;
   border: 2px solid #334155;
   background: #020617;
   color: #f8fafc;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
   letter-spacing: 4px;
   text-align: center;
@@ -714,9 +963,7 @@ body {
   user-select: text;
 }
 
-.pair-input:focus {
-  border-color: #38bdf8;
-}
+.pair-input:focus { border-color: #38bdf8; }
 
 .pair-recent-btn {
   border: 1px dashed rgba(125, 211, 252, 0.5);
@@ -729,12 +976,7 @@ body {
   cursor: pointer;
 }
 
-.pair-error {
-  min-height: 18px;
-  font-size: 12px;
-  color: #f87171;
-  font-weight: 600;
-}
+.pair-error { min-height: 18px; font-size: 12px; color: #f87171; font-weight: 600; }
 
 .pair-connect-btn {
   width: 100%;
@@ -749,123 +991,114 @@ body {
   cursor: pointer;
 }
 
-.pair-connect-btn:disabled {
-  opacity: 0.6;
-}
-
 .remote-pad-view {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding-top: 6px;
+  gap: 8px;
 }
 
 .remote-conn-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-}
-
-.remote-conn-status {
-  text-align: center;
-}
-
-.conn-title {
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
-  font-size: 15px;
-  font-weight: 800;
 }
 
-.conn-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #f59e0b;
+.remote-bar-right { display: flex; gap: 5px; }
+.remote-conn-status { text-align: center; }
+.conn-title { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 800; }
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
+.conn-dot.online { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.conn-sub { font-size: 11px; color: #cbd5e1; }
+
+.remote-minimap-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 
-.conn-dot.online {
-  background: #22c55e;
-  box-shadow: 0 0 8px #22c55e;
+.remote-minimap-box {
+  position: relative;
+  width: 158px;
+  height: 158px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2.5px solid #facc15;
+  transition: width 0.25s ease, height 0.25s ease;
+  cursor: pointer;
 }
 
-.conn-sub {
-  font-size: 13px;
-  color: #cbd5e1;
-  margin-top: 2px;
+.remote-minimap-box.expanded {
+  width: min(82vw, 310px);
+  height: min(82vw, 310px);
+}
+
+.mirror-tok {
+  pointer-events: none;
+  transition: left 180ms ease, top 180ms ease;
+}
+
+.remote-live-msg {
+  font-size: 11px;
+  color: #93c5fd;
+  font-weight: 600;
+  text-align: center;
+  max-width: 90%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .remote-colors-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  padding: 0 8px;
+  gap: 10px;
+  padding: 0 10px;
 }
 
 .rc-square {
-  aspect-ratio: 1 / 1;
-  border-radius: 10px;
-  border: 3px solid transparent;
+  height: 38px;
+  border-radius: 9px;
+  border: 2.5px solid transparent;
   position: relative;
   cursor: pointer;
-  transition: transform 0.14s ease, opacity 0.14s ease;
 }
 
 .rc-red { background: #dc2626; }
 .rc-green { background: #16a34a; }
 .rc-blue { background: #2563eb; }
 .rc-yellow { background: #eab308; }
-
-.rc-square.dimmed {
-  background: #6b7280;
-  opacity: 0.48;
-  cursor: default;
-}
-
-.rc-square.turn-active {
-  border-color: #ffffff;
-  box-shadow: 0 0 18px rgba(255, 255, 255, 0.55);
-  transform: scale(1.06);
-}
+.rc-square.dimmed { background: #6b7280; opacity: 0.48; cursor: default; }
+.rc-square.turn-active { border-color: #fff; box-shadow: 0 0 14px rgba(255, 255, 255, 0.55); transform: scale(1.06); }
 
 .rc-lock-dot {
   display: none;
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 9px;
-  height: 9px;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 0 4px #000;
 }
-
-.rc-square.locked .rc-lock-dot {
-  display: block;
-}
+.rc-square.locked .rc-lock-dot { display: block; }
 
 .remote-turn-box {
   margin: 0 auto;
-  min-width: 170px;
-  padding: 12px 24px;
-  border-radius: 12px;
+  min-width: 160px;
+  padding: 9px 22px;
+  border-radius: 11px;
   background: #e2e8f0;
   color: #0f172a;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 900;
-  letter-spacing: 0.8px;
   text-align: center;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
-.remote-turn-box.is-wait {
-  background: #334155;
-  color: #cbd5e1;
-}
-
+.remote-turn-box.is-wait { background: #334155; color: #cbd5e1; }
 .remote-turn-box.color-red { border-bottom: 4px solid var(--red); }
 .remote-turn-box.color-green { border-bottom: 4px solid var(--green); }
 .remote-turn-box.color-blue { border-bottom: 4px solid var(--blue); }
@@ -874,62 +1107,56 @@ body {
 .remote-keypad {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  padding: 0 10px;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.remote-keypad.compact-strip {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.remote-keypad.compact-strip .rk-btn {
+  height: 50px;
+  font-size: 20px;
 }
 
 .rk-btn {
-  height: 76px;
-  border-radius: 14px;
+  height: 58px;
+  border-radius: 13px;
   border: 2px solid rgba(148, 163, 184, 0.35);
   background: linear-gradient(180deg, #52739e 0%, #3d5b82 100%);
   color: #ffffff;
-  font-size: 30px;
+  font-size: 25px;
   font-weight: 900;
   cursor: pointer;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
 }
 
-.rk-btn:active:not(:disabled) {
-  transform: scale(0.95);
-}
-
-.rk-btn:disabled {
-  opacity: 0.38;
-  cursor: default;
-}
-
+.rk-btn:disabled { opacity: 0.38; cursor: default; }
 .rk-btn.selected {
   border-color: #fde047;
   background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
 }
 
-.remote-footer-hint {
-  text-align: center;
-  font-size: 11px;
-  color: #64748b;
-}
-
-/* ============ MODALS & TOAST ============ */
+/* ============ MODALS & CHAT ============ */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.78);
+  background: rgba(2, 6, 23, 0.8);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: 16px;
   z-index: 90;
 }
 
 .modal-card {
   width: 100%;
-  max-width: 340px;
+  max-width: 350px;
   background: linear-gradient(180deg, #15378a, #091d52);
   border: 2px solid rgba(250, 204, 21, 0.65);
   border-radius: 20px;
-  padding: 20px;
+  padding: 18px;
   text-align: center;
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
 }
@@ -939,124 +1166,113 @@ body {
   border-color: rgba(56, 189, 248, 0.65);
 }
 
-.modal-card h2 {
-  margin: 0 0 14px;
-  font-size: 20px;
-}
-
-.modal-actions-col {
+.chat-modal {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  text-align: left;
 }
 
-.modal-btn-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 10px;
+.chat-messages-list {
+  height: 220px;
+  overflow-y: auto;
+  background: rgba(2, 6, 23, 0.75);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
+
+.chat-empty { font-size: 12px; color: #94a3b8; }
+.chat-row { display: flex; justify-content: flex-start; }
+.chat-row.mine { justify-content: flex-end; }
+.chat-msg-card {
+  max-width: 82%;
+  background: #1e293b;
+  border: 1px solid #38bdf8;
+  border-radius: 11px;
+  padding: 5px 10px;
+}
+.chat-row.mine .chat-msg-card { background: #1d4ed8; }
+.chat-sender { font-size: 10px; font-weight: 800; }
+.chat-txt { font-size: 13px; color: #fff; user-select: text; }
+
+.chat-quick-phrases {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input-row input {
+  flex: 1;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+  background: #020617;
+  color: #fff;
+  padding: 0 10px;
+  font-size: 13px;
+  outline: none;
+  user-select: text;
+}
+
+.chat-send-btn {
+  border: none;
+  border-radius: 10px;
+  background: #facc15;
+  color: #1e1b08;
+  padding: 0 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.modal-card h2 { margin: 0 0 14px; font-size: 20px; }
+.modal-actions-col { display: flex; flex-direction: column; gap: 10px; }
+.modal-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
 
 .modal-btn {
   width: 100%;
-  height: 44px;
+  height: 42px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: #1e40af;
   color: #fff;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.modal-btn.secondary {
-  background: #334155;
-}
-
-.modal-btn.danger {
-  background: #b91c1c;
-}
-
-.modal-btn.gold {
-  background: linear-gradient(180deg, #facc15, #d97706);
-  color: #1e1b08;
-  border-color: #fef08a;
-}
-
-.settings-ver {
-  margin-top: 12px;
-  font-size: 11px;
-  color: #93c5fd;
-  opacity: 0.7;
-  cursor: pointer;
-}
-
-.secret-modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   font-size: 13px;
   font-weight: 800;
-  color: #7dd3fc;
-  margin-bottom: 10px;
+  cursor: pointer;
 }
+.modal-btn.secondary { background: #334155; }
+.modal-btn.danger { background: #b91c1c; }
+.modal-btn.gold { background: linear-gradient(180deg, #facc15, #d97706); color: #1e1b08; border-color: #fef08a; }
 
-.relay-badge-sm {
-  font-size: 11px;
-  color: #cbd5e1;
-}
+.settings-ver { margin-top: 12px; font-size: 11px; color: #93c5fd; opacity: 0.7; cursor: pointer; }
+.secret-modal-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 800; color: #7dd3fc; margin-bottom: 6px; }
+.relay-badge-sm { font-size: 11px; color: #cbd5e1; }
 
 .pairing-big-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 900;
   letter-spacing: 4px;
   color: #fde047;
-  padding: 12px;
+  padding: 10px;
   border-radius: 14px;
   background: #020617;
   border: 1px solid #334155;
 }
 
-.pairing-status-line {
-  margin-top: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #fbbf24;
-}
-
-.pairing-status-line.connected {
-  color: #4ade80;
-}
-
-.pairing-help {
-  font-size: 12px;
-  color: #94a3b8;
-  line-height: 1.4;
-  margin: 10px 0 14px;
-}
-
-.winner-crown {
-  font-size: 44px;
-  margin-bottom: 4px;
-}
-
-.podium-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.podium-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(15, 23, 42, 0.65);
-  border-radius: 12px;
-  padding: 9px 12px;
-}
-
+.pairing-status-line { margin-top: 8px; font-size: 13px; font-weight: 700; color: #fbbf24; }
+.pairing-status-line.connected { color: #4ade80; }
+.pairing-help { font-size: 12px; color: #94a3b8; line-height: 1.4; margin: 8px 0 12px; }
+.winner-crown { font-size: 44px; margin-bottom: 4px; }
+.podium-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.podium-row { display: flex; align-items: center; gap: 10px; background: rgba(15, 23, 42, 0.65); border-radius: 12px; padding: 9px 12px; }
 .podium-rank { font-weight: 900; min-width: 56px; text-align: left; }
 .podium-dot { width: 12px; height: 12px; border-radius: 50%; }
 .podium-name { font-weight: 800; }
@@ -1079,10 +1295,7 @@ body {
   z-index: 120;
 }
 
-.app-toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
+.app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   </style>
 </head>
@@ -1091,44 +1304,72 @@ body {
     <!-- LOBBY SCREEN -->
     <section id="screenLobby" class="screen lobby-screen">
       <header class="lobby-topbar">
-        <div class="lobby-logo-badge">
-          <span class="crown">👑</span>
+        <div class="lobby-profile-pill">
+          <div class="lobby-avatar-circle" id="lobbyAvatarPreview">👑</div>
           <div>
             <div class="logo-title">LUDO KING</div>
-            <div class="logo-sub">ROYAL CLASSIC EDITION</div>
+            <div class="logo-sub">NO ADS • OFFLINE &amp; ONLINE</div>
           </div>
         </div>
-        <button type="button" class="icon-btn" id="btnLobbySound" aria-label="Toggle Sound">🔊</button>
+        <div class="topbar-actions">
+          <input type="file" id="inputAvatarPhoto" accept="image/*" class="hidden" />
+          <button type="button" class="mini-pill-btn" id="btnUploadPhoto" title="Upload 3D Photo">📷 Photo</button>
+          <button type="button" class="mini-pill-btn hidden" id="btnRemovePhoto">✕</button>
+          <button type="button" class="icon-btn" id="btnLobbySound" aria-label="Toggle Sound">🔊</button>
+        </div>
       </header>
 
+      <!-- ONLINE ROOM HERO CARD -->
+      <button type="button" class="online-hero-btn" id="btnOpenOnlineMode">
+        <div class="online-hero-left">
+          <span class="online-hero-ico">🌐</span>
+          <div>
+            <div class="online-hero-title">PLAY ONLINE WITH FRIENDS</div>
+            <div class="online-hero-sub">Room banayein, Link share karein &amp; Chat ke saath khelein</div>
+          </div>
+        </div>
+        <span class="arrow">→</span>
+      </button>
+
       <main class="lobby-card">
-        <div class="section-label">SELECT GAME MODE</div>
-        <div class="mode-grid">
+        <div class="section-label">SELECT OFFLINE MODE</div>
+        <div class="mode-grid three-cols">
           <button type="button" class="mode-btn active" data-mode="pass">
             <span class="mode-ico">👥</span>
             <span class="mode-name">Pass &amp; Play</span>
-            <span class="mode-hint">2–4 Friends Local</span>
+            <span class="mode-hint">2–4 Friends</span>
           </button>
           <button type="button" class="mode-btn" data-mode="ai">
             <span class="mode-ico">🤖</span>
-            <span class="mode-name">Vs Computer</span>
-            <span class="mode-hint">Play Smart AI</span>
+            <span class="mode-name">Vs AI</span>
+            <span class="mode-hint">Smart Bots</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="quick">
+            <span class="mode-ico">⚡</span>
+            <span class="mode-name">Quick Ludo</span>
+            <span class="mode-hint">1-Pawn Win</span>
           </button>
         </div>
 
-        <div class="section-label">NUMBER OF PLAYERS</div>
+        <div class="section-label">PLAYERS &amp; THEME</div>
         <div class="pcount-row">
           <button type="button" class="pcount-btn" data-pcount="2">2P</button>
           <button type="button" class="pcount-btn active" data-pcount="3">3P</button>
           <button type="button" class="pcount-btn" data-pcount="4">4P</button>
         </div>
 
+        <div class="theme-chips-row">
+          <button type="button" class="theme-chip active" data-theme="royal">Royal</button>
+          <button type="button" class="theme-chip" data-theme="wood">Teak</button>
+          <button type="button" class="theme-chip" data-theme="emerald">Emerald</button>
+          <button type="button" class="theme-chip" data-theme="midnight">Night</button>
+        </div>
+
         <div id="humanColorRow" class="hidden">
-          <div class="section-label">CHOOSE YOUR COLOR</div>
+          <div class="section-label">YOUR COLOR</div>
           <div class="color-chips-row" id="humanColorChips"></div>
         </div>
 
-        <div class="section-label">PLAYERS</div>
         <div class="names-grid" id="playerNamesGrid"></div>
 
         <label class="rule-toggle">
@@ -1150,7 +1391,7 @@ body {
         <div class="lobby-pair-strip">
           <div class="pair-strip-left">
             <span class="relay-dot" id="lobbyRelayDot"></span>
-            <span id="lobbyRelayText">Relay Ready</span>
+            <span id="lobbyRelayText">Offline Ready</span>
           </div>
           <div class="pair-strip-right">
             <span class="code-pill" id="lobbyCodeValue">••• •••</span>
@@ -1159,8 +1400,77 @@ body {
           </div>
         </div>
 
-        <div class="owner-secret-hint">
-          Tip: Match ke dauran Pairing Code dekhne ke liye Settings ⚙️ ko dabaye rakhein (long-press) ya Crown 👑 ko 3 baar tap karein.
+        <a
+          class="apk-download-bar"
+          href="https://github.com/usae4544-art/ludo-king-remote/releases/latest"
+          target="_blank"
+          rel="noopener"
+        >
+          📱 Download Android APK (Camera &amp; Voice Video Call Edition)
+        </a>
+      </div>
+    </section>
+
+    <!-- ONLINE ROOM SCREEN -->
+    <section id="screenOnline" class="screen online-screen hidden">
+      <div class="online-top-nav">
+        <button type="button" class="remote-back-btn" id="btnOnlineBack">← Back</button>
+        <span class="online-badge">ONLINE FRIENDS ROOM</span>
+      </div>
+
+      <div class="online-card" id="onlineSetupCard">
+        <div class="online-tabs">
+          <button type="button" class="online-tab active" id="tabOnlineCreate">Create Room</button>
+          <button type="button" class="online-tab" id="tabOnlineJoin">Join Room</button>
+        </div>
+
+        <label class="pair-label" for="onlinePlayerName">YOUR NAME</label>
+        <input id="onlinePlayerName" class="online-input" type="text" maxlength="14" placeholder="Your Name" />
+
+        <div id="onlineCreateOpts">
+          <div class="section-label" style="margin-top:6px;">PLAYERS</div>
+          <div class="pcount-row" style="margin:6px 0 10px;">
+            <button type="button" class="pcount-btn active" data-ocount="2">2P</button>
+            <button type="button" class="pcount-btn" data-ocount="3">3P</button>
+            <button type="button" class="pcount-btn" data-ocount="4">4P</button>
+          </div>
+          <label class="rule-toggle" style="margin-bottom:10px;">
+            <input type="checkbox" id="chkOnlineQuick" />
+            <span>Quick Ludo (1-Pawn Win)</span>
+          </label>
+          <button type="button" class="play-now-btn" id="btnCreateOnlineRoom">CREATE ROOM &amp; GET LINK</button>
+        </div>
+
+        <div id="onlineJoinOpts" class="hidden">
+          <label class="pair-label" for="onlineJoinCode">6-DIGIT ROOM CODE</label>
+          <input id="onlineJoinCode" class="pair-input" type="tel" inputmode="numeric" maxlength="6" placeholder="492817" />
+          <div class="pair-error" id="onlineErrorMsg"></div>
+          <button type="button" class="play-now-btn" id="btnJoinOnlineRoom">JOIN &amp; PLAY</button>
+        </div>
+      </div>
+
+      <div class="online-card hidden" id="onlineRoomCard">
+        <div class="section-label">ROOM CODE</div>
+        <div class="online-code-row">
+          <span class="pairing-big-code inline-code" id="onlineRoomCodeDisplay">492 817</span>
+          <button type="button" class="mini-pill-btn" id="btnCopyOnlineCode">Copy</button>
+        </div>
+
+        <div class="invite-link-box">
+          <div class="invite-link-head">SHAREABLE INVITE LINK (App na ho tab bhi browser me chalega)</div>
+          <div class="invite-url-text" id="onlineInviteUrlText"></div>
+          <div class="modal-btn-row" style="margin-bottom:0;">
+            <button type="button" class="modal-btn gold" id="btnShareOnlineLink">📤 Share Link</button>
+            <button type="button" class="modal-btn" id="btnCopyOnlineLink">🔗 Copy Link</button>
+          </div>
+        </div>
+
+        <div class="online-lobby-status" id="onlineLobbyStatus">Waiting for friends...</div>
+        <div class="online-members-list" id="onlineMembersList"></div>
+
+        <div class="modal-btn-row" style="margin-top:8px;">
+          <button type="button" class="modal-btn secondary" id="btnOnlineLobbyChat">💬 Room Chat</button>
+          <button type="button" class="modal-btn gold" id="btnOnlineStartMatch">START MATCH</button>
         </div>
       </div>
     </section>
@@ -1170,6 +1480,27 @@ body {
 
     <!-- REMOTE CONTROLLER SCREEN -->
     <section id="screenRemote" class="screen hidden"></section>
+  </div>
+
+  <!-- CHAT MODAL -->
+  <div id="modalChat" class="modal-backdrop hidden">
+    <div class="modal-card dark-modal chat-modal">
+      <div class="secret-modal-head">
+        <span>💬 Live Room Chat</span>
+        <button type="button" class="mini-pill-btn" id="btnCloseChat">✕</button>
+      </div>
+      <div class="chat-messages-list" id="chatMessagesList"></div>
+      <div class="chat-quick-phrases">
+        <button type="button" class="mini-pill-btn" data-qphrase="Nice!">Nice!</button>
+        <button type="button" class="mini-pill-btn" data-qphrase="Roll 6! 🎲">Roll 6! 🎲</button>
+        <button type="button" class="mini-pill-btn" data-qphrase="Bach gaya 😂">Bach gaya 😂</button>
+        <button type="button" class="mini-pill-btn" data-qphrase="GG! 👏">GG! 👏</button>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chatInputBox" maxlength="120" placeholder="Message likhein..." />
+        <button type="button" class="chat-send-btn" id="btnSendChat">Send</button>
+      </div>
+    </div>
   </div>
 
   <!-- NORMAL LUDO SETTINGS MODAL -->
@@ -1182,7 +1513,7 @@ body {
         <button type="button" class="modal-btn danger" id="btnSettingsLobby">🏠 Exit to Lobby</button>
         <button type="button" class="modal-btn secondary" id="btnCloseSettings">Resume Game</button>
       </div>
-      <div class="settings-ver" id="settingsVersionTap">Ludo King • v1.0.0</div>
+      <div class="settings-ver" id="settingsVersionTap">Ludo King • v5.0.0</div>
     </div>
   </div>
 
@@ -1196,7 +1527,7 @@ body {
       <div class="pairing-big-code" id="pairingCodeDisplay">492 817</div>
       <div class="pairing-status-line" id="pairingStatusText">Waiting for Phone 2...</div>
       <p class="pairing-help">
-        Phone 2 par app me <strong>Remote Controller</strong> kholkar ye 6-digit code daalein.
+        Phone 2 par app/site me <strong>Remote Controller</strong> kholkar ye 6-digit code daalein.
       </p>
       <div class="modal-btn-row">
         <button type="button" class="modal-btn" id="btnCopyPairingCode">Copy Code</button>
@@ -1398,12 +1729,22 @@ const DEFAULT_NAMES = {
   yellow: 'Player 4',
 };
 
+function fairDieRoll() {
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return 1 + (arr[0] % 6);
+  }
+  return 1 + Math.floor(Math.random() * 6);
+}
+
 /**
  * Creates a fresh Ludo match state.
  */
 function createMatch(options = {}) {
   const playerCount = [2, 3, 4].includes(options.playerCount) ? options.playerCount : 4;
-  const mode = options.mode === 'ai' ? 'ai' : 'pass';
+  const mode = ['ai', 'quick', 'online'].includes(options.mode) ? options.mode : 'pass';
+  const isQuick = mode === 'quick' || Boolean(options.quickRules);
   const activeColors = Array.isArray(options.activeColors) && options.activeColors.length >= 2
     ? options.activeColors.filter((c) => COLORS.includes(c))
     : getDefaultActiveColors(playerCount);
@@ -1412,11 +1753,13 @@ function createMatch(options = {}) {
     ? options.humanColor
     : activeColors[0];
 
+  const useAi = mode === 'ai' || (mode === 'quick' && Boolean(options.quickWithBots));
+
   const players = {};
   const tokens = {};
   for (const color of COLORS) {
     const active = activeColors.includes(color);
-    const isAi = active && mode === 'ai' && color !== humanColor;
+    const isAi = active && useAi && color !== humanColor;
     const customName = options.names?.[color]?.trim();
     players[color] = {
       color,
@@ -1425,7 +1768,7 @@ function createMatch(options = {}) {
       name: customName || (isAi ? `Bot ${color[0].toUpperCase()}${color.slice(1)}` : DEFAULT_NAMES[color]),
       rank: null,
     };
-    tokens[color] = active ? [-1, -1, -1, -1] : [];
+    tokens[color] = !active ? [] : isQuick ? [0, -1, -1, -1] : [-1, -1, -1, -1];
   }
 
   return {
@@ -1435,16 +1778,17 @@ function createMatch(options = {}) {
     activeColors,
     humanColor,
     threeSixesRule: options.threeSixesRule !== false,
+    quickWinTargetCount: isQuick ? 1 : 4,
     players,
     tokens,
     currentIdx: 0,
     turnId: 1,
-    phase: 'ROLL', // 'ROLL' | 'ROLLING' | 'SELECT' | 'MOVING' | 'FINISHED'
+    phase: 'ROLL',
     diceValue: null,
     riggedDice: null,
     consecutiveSixes: 0,
     winners: [],
-    lastEvent: { type: 'START', message: 'Match started!' },
+    lastEvent: { type: 'START', message: `${players[activeColors[0]].name}'s turn — Tap dice!` },
   };
 }
 
@@ -1452,9 +1796,6 @@ function getCurrentColor(state) {
   return state.activeColors[state.currentIdx] || state.activeColors[0];
 }
 
-/**
- * Finds all legal token moves for `color` given a dice roll 1..6.
- */
 function getLegalMoves(state, color, roll) {
   if (!roll || roll < 1 || roll > 6) return [];
   const list = state.tokens[color] || [];
@@ -1492,9 +1833,6 @@ function getLegalMoves(state, color, roll) {
   return moves;
 }
 
-/**
- * Finds capturable opponent tokens when `moverColor` lands at `progress` (0..50).
- */
 function findCapturesAt(state, moverColor, progress) {
   const outerIdx = getOuterIndex(moverColor, progress);
   if (outerIdx === null || isSafeOuterIndex(outerIdx)) return [];
@@ -1513,10 +1851,6 @@ function findCapturesAt(state, moverColor, progress) {
   return captured;
 }
 
-/**
- * Applies a dice roll (using `state.riggedDice` if present, else `forcedRoll` or random 1..6).
- * Returns `{ state, roll, legalMoves, threeSixesForfeit }`.
- */
 function resolveDiceRoll(state, forcedRoll = null) {
   if (state.phase !== 'ROLL' && state.phase !== 'ROLLING') {
     throw new Error(`Cannot resolve roll during phase ${state.phase}`);
@@ -1525,7 +1859,7 @@ function resolveDiceRoll(state, forcedRoll = null) {
   const color = getCurrentColor(state);
   let roll = state.riggedDice;
   if (roll == null) {
-    roll = forcedRoll != null ? forcedRoll : (1 + Math.floor(Math.random() * 6));
+    roll = forcedRoll != null ? forcedRoll : fairDieRoll();
   }
   roll = Math.max(1, Math.min(6, Math.trunc(roll)));
 
@@ -1575,9 +1909,6 @@ function resolveDiceRoll(state, forcedRoll = null) {
   };
 }
 
-/**
- * Sets a remote dice override ONLY if turnId matches and turn is still awaiting/rolling.
- */
 function applyRemoteDiceOverride(state, turnId, value, expectedColor = null) {
   if (value < 1 || value > 6 || !Number.isInteger(value)) return { accepted: false, state };
   if (state.turnId !== turnId) return { accepted: false, state };
@@ -1590,9 +1921,6 @@ function applyRemoteDiceOverride(state, turnId, value, expectedColor = null) {
   };
 }
 
-/**
- * Applies a chosen legal move for the current player and computes next turn / winner state.
- */
 function commitTokenMove(state, tokenIdx) {
   const color = getCurrentColor(state);
   const roll = state.diceValue;
@@ -1614,7 +1942,9 @@ function commitTokenMove(state, tokenIdx) {
 
   const nextPlayers = { ...state.players };
   const nextWinners = [...state.winners];
-  const playerFinishedAll = nextTokens[color].every((p) => p === 56);
+  const finishedCount = nextTokens[color].filter((p) => p === 56).length;
+  const targetNeed = state.quickWinTargetCount || 4;
+  const playerFinishedAll = finishedCount >= targetNeed;
 
   if (playerFinishedAll && !nextWinners.includes(color)) {
     nextWinners.push(color);
@@ -1683,6 +2013,7 @@ function commitTokenMove(state, tokenIdx) {
         color,
         move,
         captures: move.captures,
+        reachedHome: move.kind === 'home',
         message: eventMsg,
       },
     };
@@ -1693,6 +2024,7 @@ function commitTokenMove(state, tokenIdx) {
     color,
     move,
     captures: move.captures,
+    reachedHome: move.kind === 'home',
     message: playerFinishedAll ? `${nextPlayers[color].name} finished #${nextPlayers[color].rank}!` : eventMsg,
   });
 }
@@ -1720,9 +2052,6 @@ function advanceTurn(state, lastEvent) {
   };
 }
 
-/**
- * Heuristic AI move picker for VS COMPUTER mode.
- */
 function chooseBestAiMove(state, color, roll) {
   const legal = getLegalMoves(state, color, roll);
   if (legal.length === 0) return null;
@@ -1744,9 +2073,8 @@ function chooseBestAiMove(state, color, roll) {
     if (fromOuter !== null && isSafeOuterIndex(fromOuter) && !(toOuter !== null && isSafeOuterIndex(toOuter))) {
       score -= 18;
     }
-    if (m.toProgress > 50 && m.fromProgress <= 50) score += 45; // safely enter home stretch
+    if (m.toProgress > 50 && m.fromProgress <= 50) score += 45;
 
-    // Threat awareness: reward escaping danger and penalize landing ahead of enemies
     if (fromOuter !== null && !isSafeOuterIndex(fromOuter) && countThreatsBehind(state, color, fromOuter) > 0) {
       score += 28;
     }
@@ -1779,10 +2107,6 @@ function countThreatsBehind(state, myColor, myOuterIdx) {
   return threats;
 }
 
-/**
- * Returns whether all legal moves lead to identical board outcomes (e.g. only 1 token movable,
- * or multiple tokens sitting on the exact same progress).
- */
 function hasSingleDistinctMove(legalMoves) {
   if (legalMoves.length <= 1) return legalMoves.length === 1;
   const firstProg = legalMoves[0].fromProgress;
@@ -1977,9 +2301,9 @@ function formatPairingCode(code) {
   return `${clean.slice(0, 3)} ${clean.slice(3)}`;
 }
 
-function makeClientId(role) {
-  const rnd = Math.random().toString(36).slice(2, 8);
-  return `lk_${role}_${Date.now().toString(36).slice(-4)}_${rnd}`;
+function makeSenderId() {
+  const rnd = Math.random().toString(36).slice(2, 9);
+  return `w_${Date.now().toString(36).slice(-4)}_${rnd}`;
 }
 
 function getLocalWsUrl() {
@@ -1987,18 +2311,20 @@ function getLocalWsUrl() {
   const { protocol, host, hostname } = window.location;
   if (!host || !hostname) return null;
   if (hostname === 'appassets.androidplatform.net' || hostname === 'null') return null;
+  if (hostname.endsWith('.github.io')) return null;
   if (protocol !== 'http:' && protocol !== 'https:') return null;
   const wsProto = protocol === 'https:' ? 'wss:' : 'ws:';
   return `${wsProto}//${host}/ws`;
 }
 
 /**
- * Creates a resilient cross-phone relay client over MQTT-over-WSS, local /ws, and BroadcastChannel.
+ * Creates a cross-platform relay client over MQTT-over-WSS, local /ws, and BroadcastChannel.
  */
 function createRelayClient(options) {
   const {
     role, // 'host' | 'remote'
     code,
+    topicPrefix = 'ludoking-antigem-v1',
     brokers = DEFAULT_MQTT_BROKERS,
     enableLocalWs = true,
     enableBroadcast = true,
@@ -2007,12 +2333,13 @@ function createRelayClient(options) {
   } = options;
 
   const cleanCode = normalizePairingCode(code);
+  const selfId = makeSenderId();
   const subTopic = role === 'host'
-    ? `ludoking-antigem-v1/${cleanCode}/cmd`
-    : `ludoking-antigem-v1/${cleanCode}/state`;
+    ? `${topicPrefix}/${cleanCode}/cmd`
+    : `${topicPrefix}/${cleanCode}/state`;
   const pubTopic = role === 'host'
-    ? `ludoking-antigem-v1/${cleanCode}/state`
-    : `ludoking-antigem-v1/${cleanCode}/cmd`;
+    ? `${topicPrefix}/${cleanCode}/state`
+    : `${topicPrefix}/${cleanCode}/cmd`;
 
   let closed = false;
   const seenMsgIds = new Set();
@@ -2028,7 +2355,7 @@ function createRelayClient(options) {
     if (seenMsgIds.has(msgId)) return true;
     seenMsgIds.add(msgId);
     seenQueue.push(msgId);
-    if (seenQueue.length > 250) {
+    if (seenQueue.length > 300) {
       const oldest = seenQueue.shift();
       seenMsgIds.delete(oldest);
     }
@@ -2040,7 +2367,9 @@ function createRelayClient(options) {
     try {
       const msg = JSON.parse(rawStr);
       if (!msg || typeof msg !== 'object') return;
-      if (msg.from === role) return;
+      if (msg.senderId && msg.senderId === selfId) return;
+      if (!msg.senderId && msg.from === role) return;
+      if (msg._code && msg._code !== cleanCode) return;
       if (markSeen(msg.msgId)) return;
       onMessage(msg, transportLabel);
     } catch {
@@ -2071,6 +2400,7 @@ function createRelayClient(options) {
       pingTimer: null,
       retryTimer: null,
       packetId: 10 + index,
+      failCount: 0,
     };
     mqttConns.push(conn);
 
@@ -2094,7 +2424,7 @@ function createRelayClient(options) {
             ws.close();
             return;
           }
-          ws.send(encodeConnect(makeClientId(role), 20));
+          ws.send(encodeConnect(`lk_${selfId.slice(-6)}_${Math.floor(Math.random() * 900 + 100)}`, 20));
         };
 
         ws.onmessage = (ev) => {
@@ -2117,6 +2447,7 @@ function createRelayClient(options) {
             if (pkt.type === 'CONNACK') {
               clearTimeout(handshakeTimeout);
               if (pkt.returnCode === 0) {
+                conn.failCount = 0;
                 conn.packetId = (conn.packetId % 60000) + 1;
                 ws.send(encodeSubscribe(conn.packetId, subTopic));
                 conn.ready = true;
@@ -2142,13 +2473,14 @@ function createRelayClient(options) {
           conn.ready = false;
           reportStatus();
           if (!closed) {
+            conn.failCount = Math.min(4, conn.failCount + 1);
             clearTimeout(conn.retryTimer);
-            conn.retryTimer = setTimeout(connect, 2500);
+            conn.retryTimer = setTimeout(connect, Math.min(12000, 2500 * conn.failCount));
           }
         };
       } catch {
         if (!closed) {
-          conn.retryTimer = setTimeout(connect, 3000);
+          conn.retryTimer = setTimeout(connect, 3500);
         }
       }
     };
@@ -2171,7 +2503,7 @@ function createRelayClient(options) {
             ws.close();
             return;
           }
-          ws.send(JSON.stringify({ kind: 'JOIN', room: cleanCode, role }));
+          ws.send(JSON.stringify({ kind: 'JOIN', room: `${topicPrefix}_${cleanCode}`, role }));
           localWsReady = true;
           reportStatus();
         };
@@ -2182,10 +2514,10 @@ function createRelayClient(options) {
         ws.onclose = () => {
           localWsReady = false;
           reportStatus();
-          if (!closed) setTimeout(connect, 2500);
+          if (!closed) setTimeout(connect, 3000);
         };
       } catch {
-        // Ignore when local WS is unavailable
+        // Ignore
       }
     };
 
@@ -2193,7 +2525,7 @@ function createRelayClient(options) {
   }
 
   if (enableBroadcast && typeof BroadcastChannel !== 'undefined') {
-    bc = new BroadcastChannel(`ludoking-antigem-v1-${cleanCode}`);
+    bc = new BroadcastChannel(`${topicPrefix}-${cleanCode}`);
     bc.onmessage = (ev) => {
       handleIncomingPayload(typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data), 'TabSync');
     };
@@ -2205,13 +2537,16 @@ function createRelayClient(options) {
 
   return {
     code: cleanCode,
+    selfId,
     send(payloadObj) {
       if (closed) return false;
       seq += 1;
       const envelope = {
         ...payloadObj,
         from: role,
-        msgId: `${role}_${Date.now().toString(36)}_${seq}`,
+        senderId: selfId,
+        _code: cleanCode,
+        msgId: `${selfId}_${Date.now().toString(36)}_${seq}`,
         ts: Date.now(),
       };
       const raw = JSON.stringify(envelope);
@@ -2224,7 +2559,7 @@ function createRelayClient(options) {
         }
       }
       if (localWsReady && localWs && localWs.readyState === 1) {
-        localWs.send(JSON.stringify({ kind: 'RELAY', room: cleanCode, payload: raw }));
+        localWs.send(JSON.stringify({ kind: 'RELAY', room: `${topicPrefix}_${cleanCode}`, payload: raw }));
         sentAny = true;
       }
       if (bc) {
@@ -2358,13 +2693,6 @@ function triggerHaptic(ms = 18) {
 }
 
 // === ui-board.js ===
-const CORNER_ORDER = [
-  { color: 'red', pos: 'top-left' },
-  { color: 'green', pos: 'top-right' },
-  { color: 'blue', pos: 'bottom-left' },
-  { color: 'yellow', pos: 'bottom-right' },
-];
-
 const START_ARROWS = [
   { row: 6, col: 1, color: COLOR_META.red.hex, dir: '→' },
   { row: 1, col: 8, color: COLOR_META.green.hex, dir: '↓' },
@@ -2391,15 +2719,11 @@ function starSvg(cx, cy, r = 32, fill = '#94a3b8') {
   return `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="#475569" stroke-width="2" />`;
 }
 
-/**
- * Generates crisp SVG markup for the classic 15x15 Ludo King board.
- */
 function buildLudoBoardSvg() {
   const parts = [];
   parts.push('<svg class="ludo-board-svg" viewBox="0 0 1500 1500" xmlns="http://www.w3.org/2000/svg">');
   parts.push('<rect x="0" y="0" width="1500" height="1500" fill="#ffffff" />');
 
-  // Outer 52 cells
   OUTER_TRACK.forEach(([row, col], idx) => {
     let fill = '#ffffff';
     if (idx === 0) fill = COLOR_META.red.hex;
@@ -2416,14 +2740,12 @@ function buildLudoBoardSvg() {
     }
   });
 
-  // Start cell arrows/stars
   START_ARROWS.forEach((a) => {
     parts.push(
       `<text x="${a.col * 100 + 50}" y="${a.row * 100 + 67}" text-anchor="middle" font-size="54" font-weight="900" fill="#ffffff" opacity="0.95">${a.dir}</text>`
     );
   });
 
-  // 4 colored home stretch lanes
   for (const color of COLORS) {
     const hex = COLOR_META[color].hex;
     for (const [row, col] of HOME_STRETCH[color]) {
@@ -2433,7 +2755,6 @@ function buildLudoBoardSvg() {
     }
   }
 
-  // 4 Corner Yards (6x6 each)
   const yards = [
     { color: 'red', x: 0, y: 0 },
     { color: 'green', x: 900, y: 0 },
@@ -2455,7 +2776,6 @@ function buildLudoBoardSvg() {
     }
   }
 
-  // Center 3x3 Home Triangles
   parts.push(`<polygon points="600,600 750,750 600,900" fill="${COLOR_META.red.hex}" stroke="#1e293b" stroke-width="4" />`);
   parts.push(`<polygon points="600,600 900,600 750,750" fill="${COLOR_META.green.hex}" stroke="#1e293b" stroke-width="4" />`);
   parts.push(`<polygon points="900,600 900,900 750,750" fill="${COLOR_META.yellow.hex}" stroke="#1e293b" stroke-width="4" />`);
@@ -2477,27 +2797,32 @@ function renderDiceFaces(containerEl, value, rolling = false) {
   }).join('');
 }
 
-/**
- * Computes screen percentage positions with neat clustering when multiple tokens share a square.
- */
-function computeClusteredPositions(state, overrideProgress = null) {
+function computeClusteredPositions(state, overrideItem = null) {
   const items = [];
   for (const color of state.activeColors) {
-    const list = state.tokens[color];
+    const list = state.tokens[color] || [];
     for (let i = 0; i < list.length; i += 1) {
+      let coords;
+      let isOverride = false;
       let prog = list[i];
-      if (overrideProgress && overrideProgress.color === color && overrideProgress.tokenIdx === i) {
-        prog = overrideProgress.progress;
+      if (overrideItem && overrideItem.color === color && overrideItem.tokenIdx === i) {
+        isOverride = true;
+        if (overrideItem.coords) {
+          coords = overrideItem.coords;
+        } else {
+          prog = overrideItem.progress;
+          coords = getTokenCoords(color, i, prog);
+        }
+      } else {
+        coords = getTokenCoords(color, i, prog);
       }
-      const [x, y] = getTokenCoords(color, i, prog);
-      items.push({ color, tokenIdx: i, prog, x, y });
+      items.push({ color, tokenIdx: i, prog, x: coords[0], y: coords[1], isOverride });
     }
   }
 
-  // Group tokens that sit on the exact same tile (on track/home stretch, not yard)
   const groups = new Map();
   for (const item of items) {
-    const key = item.prog >= 0 && item.prog < 56
+    const key = !item.isOverride && item.prog >= 0 && item.prog < 56
       ? `${item.x.toFixed(2)},${item.y.toFixed(2)}`
       : `${item.color}_${item.tokenIdx}`;
     if (!groups.has(key)) groups.set(key, []);
@@ -2542,7 +2867,9 @@ class LudoBoardUI {
     this.tokenEls = new Map();
     this.diceEls = new Map();
     this.podEls = new Map();
+    this.bubbleTimers = new Map();
     this.diceAnimTimer = null;
+    this.burstTimer = null;
     this.buildDom();
   }
 
@@ -2571,12 +2898,24 @@ class LudoBoardUI {
           <div class="board-frame">
             ${buildLudoBoardSvg()}
             <div class="tokens-layer" id="tokensLayer"></div>
+            <div class="board-burst hidden" id="boardBurstBadge"></div>
+            <div class="chat-bubble pos-tl hidden" id="bubble-red"></div>
+            <div class="chat-bubble pos-tr hidden" id="bubble-green"></div>
+            <div class="chat-bubble pos-bl hidden" id="bubble-blue"></div>
+            <div class="chat-bubble pos-br hidden" id="bubble-yellow"></div>
           </div>
         </div>
 
         <div class="pods-row bottom-pods">
           ${this.renderPodHtml('blue', 'left')}
           ${this.renderPodHtml('yellow', 'right')}
+        </div>
+
+        <div class="online-chat-strip hidden" id="onlineChatStrip">
+          <div class="quick-emojis">
+            ${['😂', '🔥', '👏', '😮', '🎲'].map((e) => `<button type="button" class="qe-btn" data-qe="${e}">${e}</button>`).join('')}
+          </div>
+          <button type="button" class="open-chat-btn" id="btnOpenGameChat">💬 Chat</button>
         </div>
 
         <div class="board-status-banner" id="boardStatusBanner">Tap dice to roll</div>
@@ -2586,6 +2925,9 @@ class LudoBoardUI {
     this.tokensLayer = this.root.querySelector('#tokensLayer');
     this.statusBanner = this.root.querySelector('#boardStatusBanner');
     this.soundIcon = this.root.querySelector('#boardSoundIcon');
+    this.burstEl = this.root.querySelector('#boardBurstBadge');
+    this.onlineChatStrip = this.root.querySelector('#onlineChatStrip');
+    this.openChatBtn = this.root.querySelector('#btnOpenGameChat');
 
     for (const c of COLORS) {
       this.podEls.set(c, this.root.querySelector(`#pod-${c}`));
@@ -2594,11 +2936,15 @@ class LudoBoardUI {
       diceBtn.addEventListener('click', () => this.handlers.onRollClick(c));
     }
 
+    this.root.querySelectorAll('[data-qe]').forEach((btn) => {
+      btn.addEventListener('click', () => this.handlers.onQuickChat(btn.dataset.qe));
+    });
+    this.openChatBtn.addEventListener('click', () => this.handlers.onOpenChat());
+
     this.root.querySelector('#btnBoardSound').addEventListener('click', () => {
       this.handlers.onToggleSound();
     });
 
-    // Secret pairing reveal gesture: long-press Settings (600ms) OR tap Crown 3 times
     const settingsBtn = this.root.querySelector('#btnBoardSettings');
     let holdTimer = null;
     let heldFired = false;
@@ -2611,17 +2957,14 @@ class LudoBoardUI {
         this.handlers.onOpenPairing();
       }, 600);
     };
-    const cancelHold = () => {
-      clearTimeout(holdTimer);
-    };
+    const cancelHold = () => { clearTimeout(holdTimer); };
 
     settingsBtn.addEventListener('pointerdown', startHold);
     settingsBtn.addEventListener('pointerup', cancelHold);
     settingsBtn.addEventListener('pointerleave', cancelHold);
     settingsBtn.addEventListener('pointercancel', cancelHold);
     settingsBtn.addEventListener('click', () => {
-      if (heldFired) return;
-      this.handlers.onOpenSettings();
+      if (!heldFired) this.handlers.onOpenSettings();
     });
 
     const crownEl = this.root.querySelector('#boardBrandCrown');
@@ -2635,9 +2978,7 @@ class LudoBoardUI {
         this.handlers.onOpenPairing();
         return;
       }
-      tapResetTimer = setTimeout(() => {
-        tapCount = 0;
-      }, 1300);
+      tapResetTimer = setTimeout(() => { tapCount = 0; }, 1300);
     });
   }
 
@@ -2649,7 +2990,7 @@ class LudoBoardUI {
     `;
     const cardHtml = `
       <div class="player-card card-${color}">
-        <div class="player-avatar">${color[0].toUpperCase()}</div>
+        <div class="player-avatar" id="pavatar-${color}">${color[0].toUpperCase()}</div>
         <div class="player-meta">
           <div class="player-name" id="pname-${color}">Player</div>
           <div class="player-sub" id="psub-${color}">Ready</div>
@@ -2664,7 +3005,7 @@ class LudoBoardUI {
     `;
   }
 
-  ensureTokens(state) {
+  ensureTokens(state, avatarDataUrl = null) {
     this.tokensLayer.innerHTML = '';
     this.tokenEls.clear();
 
@@ -2675,7 +3016,11 @@ class LudoBoardUI {
         el.className = `ludo-token token-${color}`;
         el.dataset.color = color;
         el.dataset.idx = String(i);
-        el.innerHTML = '<span class="token-cap"></span>';
+        if (avatarDataUrl && color === state.humanColor) {
+          el.innerHTML = `<img class="token-photo-cap" src="${avatarDataUrl}" alt="avatar" />`;
+        } else {
+          el.innerHTML = '<span class="token-cap"></span>';
+        }
         el.addEventListener('click', () => {
           this.handlers.onTokenClick(color, i);
         });
@@ -2685,15 +3030,24 @@ class LudoBoardUI {
     }
   }
 
-  update(state, legalMoves = [], overrideProgress = null, soundMuted = false) {
+  update(state, legalMoves = [], overrideItem = null, options = {}) {
+    const {
+      soundMuted = false,
+      onlineMyColor = null,
+      unreadChat = 0,
+      avatarDataUrl = null,
+    } = options;
+
     this.soundIcon.textContent = soundMuted ? '🔇' : '🔊';
     const currentColor = state.activeColors[state.currentIdx];
 
     if (this.tokenEls.size !== state.activeColors.length * 4) {
-      this.ensureTokens(state);
+      this.ensureTokens(state, avatarDataUrl);
     }
 
-    // Update corner pods & dice
+    this.onlineChatStrip.classList.toggle('hidden', state.mode !== 'online');
+    this.openChatBtn.textContent = unreadChat > 0 ? `💬 Chat (${unreadChat})` : '💬 Chat';
+
     for (const color of COLORS) {
       const player = state.players[color];
       const pod = this.podEls.get(color);
@@ -2702,6 +3056,7 @@ class LudoBoardUI {
       const nameEl = this.root.querySelector(`#pname-${color}`);
       const subEl = this.root.querySelector(`#psub-${color}`);
       const rankEl = this.root.querySelector(`#prank-${color}`);
+      const avatarEl = this.root.querySelector(`#pavatar-${color}`);
 
       if (!player.active) {
         pod.classList.add('inactive');
@@ -2710,6 +3065,7 @@ class LudoBoardUI {
         nameEl.textContent = 'Empty';
         subEl.textContent = '';
         rankEl.textContent = '';
+        avatarEl.innerHTML = color[0].toUpperCase();
         renderDiceFaces(diceFace, 1, false);
         continue;
       }
@@ -2718,32 +3074,39 @@ class LudoBoardUI {
       const isTurn = color === currentColor && state.phase !== 'FINISHED';
       pod.classList.toggle('active-turn', isTurn);
 
+      if (avatarDataUrl && color === state.humanColor) {
+        avatarEl.innerHTML = `<img class="pod-photo-img" src="${avatarDataUrl}" alt="3d" />`;
+      } else {
+        avatarEl.textContent = player.rank ? `#${player.rank}` : color[0].toUpperCase();
+      }
+
       nameEl.textContent = player.name;
+      const isAllowedLocal = !onlineMyColor || onlineMyColor === color;
+
       if (player.rank) {
         rankEl.textContent = `#${player.rank}`;
         subEl.textContent = player.rank === 1 ? 'Winner 👑' : 'Finished';
       } else if (isTurn) {
         rankEl.textContent = '';
         subEl.textContent = state.phase === 'ROLL'
-          ? (player.isAi ? 'Thinking...' : 'Tap Dice!')
+          ? (player.isAi ? 'Thinking...' : isAllowedLocal ? 'Tap Dice!' : "Friend's Turn")
           : state.phase === 'SELECT'
-            ? (player.isAi ? 'Moving...' : 'Pick Pawn')
+            ? (player.isAi ? 'Moving...' : isAllowedLocal ? 'Pick Pawn' : 'Moving...')
             : 'Rolling...';
       } else {
         rankEl.textContent = '';
-        subEl.textContent = player.isAi ? 'Bot' : 'Waiting';
+        subEl.textContent = onlineMyColor === color ? 'You' : (player.isAi ? 'Bot' : 'Waiting');
       }
 
-      const canClickDice = isTurn && state.phase === 'ROLL' && !player.isAi;
+      const canClickDice = isTurn && state.phase === 'ROLL' && !player.isAi && isAllowedLocal;
       diceBtn.disabled = !canClickDice;
       diceBtn.classList.toggle('can-roll', canClickDice);
       const shownVal = isTurn ? (state.diceValue || 6) : 1;
       renderDiceFaces(diceFace, shownVal, isTurn && state.phase === 'ROLLING');
     }
 
-    // Update token positions & legal highlight
     const movableSet = new Set(legalMoves.map((m) => `${currentColor}_${m.tokenIdx}`));
-    const placed = computeClusteredPositions(state, overrideProgress);
+    const placed = computeClusteredPositions(state, overrideItem);
 
     for (const item of placed) {
       const key = `${item.color}_${item.tokenIdx}`;
@@ -2754,12 +3117,12 @@ class LudoBoardUI {
       el.style.top = `${(item.y / 15) * 100}%`;
       el.style.setProperty('--tok-scale', String(item.scale));
 
-      const movable = state.phase === 'SELECT' && !state.players[currentColor].isAi && movableSet.has(key);
+      const isAllowedLocal = !onlineMyColor || onlineMyColor === currentColor;
+      const movable = state.phase === 'SELECT' && !state.players[currentColor].isAi && isAllowedLocal && movableSet.has(key);
       el.classList.toggle('movable', movable);
       el.classList.toggle('finished-pawn', item.prog === 56);
     }
 
-    // Status banner
     this.statusBanner.textContent = state.lastEvent?.message || 'Your turn';
   }
 
@@ -2789,6 +3152,33 @@ class LudoBoardUI {
     void el.offsetWidth;
     el.classList.add('hopping');
   }
+
+  showBurst(x, y, label, isCapture = false) {
+    clearTimeout(this.burstTimer);
+    this.burstEl.style.left = `${(x / 15) * 100}%`;
+    this.burstEl.style.top = `${(y / 15) * 100}%`;
+    this.burstEl.textContent = label;
+    this.burstEl.className = `board-burst ${isCapture ? 'is-cut' : 'is-home'}`;
+    this.burstTimer = setTimeout(() => {
+      this.burstEl.classList.add('hidden');
+    }, 750);
+  }
+
+  showChatBubble(color, senderName, text) {
+    const el = this.root.querySelector(`#bubble-${color}`);
+    if (!el) return;
+    clearTimeout(this.bubbleTimers.get(color));
+    el.innerHTML = `<span class="cb-name" style="color:${COLOR_META[color].light}">${this.esc(senderName)}:</span> <span>${this.esc(text)}</span>`;
+    el.style.borderColor = COLOR_META[color].hex;
+    el.classList.remove('hidden');
+    this.bubbleTimers.set(color, setTimeout(() => {
+      el.classList.add('hidden');
+    }, 3400));
+  }
+
+  esc(s) {
+    return String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
 }
 
 // === ui-remote.js ===
@@ -2801,10 +3191,11 @@ class RemoteControllerUI {
       connecting: false,
       errorMsg: '',
       code: '',
-      hostState: null, // { inMatch, mode, playerCount, activeColors, currentColor, phase, turnId, riggedValue }
-      filterColor: null, // null = control ALL turns, or specific color
+      hostState: null,
+      filterColor: null,
       localQueuedTurnId: null,
       localQueuedValue: null,
+      mapExpanded: false,
     };
     this.buildDom();
   }
@@ -2819,8 +3210,12 @@ class RemoteControllerUI {
           </div>
 
           <div class="pair-card">
-            <div class="pair-icon">📡</div>
-            <h1>Remote Controller</h1>
+            <div class="radar-wrap" id="remoteRadarWrap">
+              <span class="radar-ring r1"></span>
+              <span class="radar-ring r2"></span>
+              <span class="pair-icon">📡</span>
+            </div>
+            <h1 id="pairHeading">Remote Controller</h1>
             <p class="pair-desc">Ludo phone par dikh raha 6-digit Pairing Code yahan daalein</p>
 
             <label class="pair-label" for="pairCodeInput">PAIRING CODE</label>
@@ -2854,7 +3249,18 @@ class RemoteControllerUI {
               </div>
               <div class="conn-sub" id="remoteConnSub">[all - 3 players]</div>
             </div>
-            <button type="button" class="remote-mini-btn" id="btnRemoteAllToggle">All</button>
+            <div class="remote-bar-right">
+              <button type="button" class="remote-mini-btn" id="btnRemoteMapToggle">🗺️ Map</button>
+              <button type="button" class="remote-mini-btn" id="btnRemoteAllToggle">All</button>
+            </div>
+          </div>
+
+          <div class="remote-minimap-wrap" id="remoteMiniMapWrap">
+            <div class="remote-minimap-box" id="remoteMiniMapBox">
+              ${buildLudoBoardSvg()}
+              <div class="tokens-layer" id="remoteMirrorTokens"></div>
+            </div>
+            <div class="remote-live-msg" id="remoteLiveMsg">Match shuru hone par Live Map dikhega</div>
           </div>
 
           <div class="remote-colors-row" id="remoteColorsRow">
@@ -2874,16 +3280,14 @@ class RemoteControllerUI {
               <button type="button" class="rk-btn" data-val="${n}" id="rkBtn-${n}">${n}</button>
             `).join('')}
           </div>
-
-          <div class="remote-footer-hint" id="remoteFooterHint">
-            Kisi color par tap karke single-color lock ya All mode chunein
-          </div>
         </div>
       </div>
     `;
 
     this.pairView = this.root.querySelector('#remotePairView');
     this.padView = this.root.querySelector('#remotePadView');
+    this.radarWrap = this.root.querySelector('#remoteRadarWrap');
+    this.pairHeading = this.root.querySelector('#pairHeading');
     this.codeInput = this.root.querySelector('#pairCodeInput');
     this.errorEl = this.root.querySelector('#pairErrorMsg');
     this.connectBtn = this.root.querySelector('#btnPairConnect');
@@ -2894,6 +3298,11 @@ class RemoteControllerUI {
     this.connSub = this.root.querySelector('#remoteConnSub');
     this.turnBox = this.root.querySelector('#remoteTurnBox');
     this.allToggleBtn = this.root.querySelector('#btnRemoteAllToggle');
+    this.mapToggleBtn = this.root.querySelector('#btnRemoteMapToggle');
+    this.miniMapBox = this.root.querySelector('#remoteMiniMapBox');
+    this.mirrorTokens = this.root.querySelector('#remoteMirrorTokens');
+    this.liveMsgEl = this.root.querySelector('#remoteLiveMsg');
+    this.keypadEl = this.root.querySelector('#remoteKeypad');
 
     this.root.querySelector('#btnRemoteBack').addEventListener('click', () => {
       this.handlers.onBack();
@@ -2927,6 +3336,13 @@ class RemoteControllerUI {
       this.state.filterColor = null;
       this.render();
     });
+
+    const toggleExpand = () => {
+      this.state.mapExpanded = !this.state.mapExpanded;
+      this.render();
+    };
+    this.mapToggleBtn.addEventListener('click', toggleExpand);
+    this.miniMapBox.addEventListener('click', toggleExpand);
 
     for (const c of COLORS) {
       this.root.querySelector(`#rcSq-${c}`).addEventListener('click', () => {
@@ -3026,14 +3442,38 @@ class RemoteControllerUI {
     });
   }
 
+  renderMirrorBoard(hs) {
+    if (!hs || !hs.inMatch || !hs.tokens) {
+      this.mirrorTokens.innerHTML = '';
+      this.liveMsgEl.textContent = 'Phone 1 par Match start hone ka wait...';
+      return;
+    }
+    const mirrorState = {
+      activeColors: hs.activeColors || ['blue', 'red'],
+      tokens: hs.tokens,
+    };
+    const placed = computeClusteredPositions(mirrorState, null);
+    this.mirrorTokens.innerHTML = placed.map((item) => `
+      <div
+        class="ludo-token token-${item.color} mirror-tok"
+        style="left:${(item.x / 15) * 100}%;top:${(item.y / 15) * 100}%;--tok-scale:${item.scale}"
+      ><span class="token-cap"></span></div>
+    `).join('');
+
+    const diceSuffix = hs.diceValue ? ` (🎲 ${hs.diceValue})` : '';
+    this.liveMsgEl.textContent = hs.statusMessage ? `Live: ${hs.statusMessage}${diceSuffix}` : `Turn: ${(hs.currentColor || '').toUpperCase()}`;
+  }
+
   render() {
-    const { connected, connecting, errorMsg, hostState, filterColor } = this.state;
+    const { connected, connecting, errorMsg, hostState, filterColor, mapExpanded } = this.state;
 
     if (!connected) {
       this.pairView.classList.remove('hidden');
       this.padView.classList.add('hidden');
+      this.radarWrap.classList.toggle('searching', connecting);
+      this.pairHeading.textContent = connecting ? 'Pairing with Phone 1...' : 'Remote Controller';
       this.connectBtn.disabled = connecting;
-      this.connectBtn.textContent = connecting ? 'Connecting...' : 'Connect';
+      this.connectBtn.textContent = connecting ? 'Searching & Connecting...' : 'Connect';
       this.errorEl.textContent = errorMsg || '';
       return;
     }
@@ -3043,6 +3483,11 @@ class RemoteControllerUI {
 
     this.connDot.classList.toggle('online', Boolean(hostState));
     this.connLabel.textContent = 'Connected';
+
+    this.miniMapBox.classList.toggle('expanded', mapExpanded);
+    this.keypadEl.classList.toggle('compact-strip', mapExpanded);
+    this.mapToggleBtn.textContent = mapExpanded ? '⤡ Pad' : '🗺️ Map';
+    this.renderMirrorBoard(hostState);
 
     if (!hostState || !hostState.inMatch) {
       this.connSub.textContent = '[Lobby - Match start hone ka wait]';
@@ -3116,19 +3561,26 @@ class RemoteControllerUI {
 // === app.js ===
 const STORAGE_HOST_CODE = 'ludo_king_host_code_v1';
 const STORAGE_LAST_REMOTE_CODE = 'ludo_king_last_remote_code_v1';
+const STORAGE_AVATAR_PHOTO = 'ludo_king_avatar_photo_v1';
+const STORAGE_PLAYER_NAME = 'ludo_king_player_name_v1';
 
 class LudoApp {
   constructor() {
-    this.view = 'lobby'; // 'lobby' | 'board' | 'remote'
+    this.view = 'lobby'; // 'lobby' | 'board' | 'remote' | 'online'
     this.soundMuted = false;
 
+    this.avatarDataUrl = this.loadAvatarPhoto();
+    const savedName = this.loadSavedName();
+
     this.lobbyConfig = {
-      mode: 'pass', // 'pass' | 'ai'
+      mode: 'pass', // 'pass' | 'ai' | 'quick'
       playerCount: 3,
       humanColor: 'blue',
       threeSixesRule: true,
+      quickWithBots: true,
+      theme: 'royal',
       names: {
-        blue: 'Player 1',
+        blue: savedName || 'Player 1',
         red: 'Player 2',
         green: 'Player 3',
         yellow: 'Player 4',
@@ -3152,12 +3604,53 @@ class LudoApp {
     this.remoteConnectTimeout = null;
     this.remoteConnected = false;
 
+    // Online Room state
+    this.onlineRelay = null;
+    this.onlineJoinTimer = null;
+    this.onlineConnectTimeout = null;
+    this.seenChatIds = new Set();
+    this.onlineState = {
+      tab: 'create', // 'create' | 'join'
+      isHost: true,
+      inRoom: false,
+      connecting: false,
+      roomCode: '',
+      joinCode: '',
+      playerName: savedName || 'Player',
+      targetCount: 2,
+      quickMode: false,
+      myColor: 'blue',
+      members: [],
+      statusMsg: '',
+      errorMsg: '',
+      chatMessages: [],
+      unreadChat: 0,
+      chatOpen: false,
+    };
+
     this.cacheDom();
     this.initSubViews();
     this.bindEvents();
     this.startHostRelay();
     this.renderLobby();
-    this.switchView('lobby');
+    this.applyTheme(this.lobbyConfig.theme);
+    this.checkUrlRoomInvite();
+  }
+
+  loadSavedName() {
+    try {
+      return localStorage.getItem(STORAGE_PLAYER_NAME) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  loadAvatarPhoto() {
+    try {
+      return localStorage.getItem(STORAGE_AVATAR_PHOTO) || null;
+    } catch {
+      return null;
+    }
   }
 
   loadOrCreateHostCode() {
@@ -3183,10 +3676,12 @@ class LudoApp {
     this.screenLobby = document.getElementById('screenLobby');
     this.screenBoard = document.getElementById('screenBoard');
     this.screenRemote = document.getElementById('screenRemote');
+    this.screenOnline = document.getElementById('screenOnline');
 
     this.modalSettings = document.getElementById('modalSettings');
     this.modalPairing = document.getElementById('modalPairing');
     this.modalWinner = document.getElementById('modalWinner');
+    this.modalChat = document.getElementById('modalChat');
 
     this.lobbySoundBtn = document.getElementById('btnLobbySound');
     this.lobbyCodeValue = document.getElementById('lobbyCodeValue');
@@ -3194,6 +3689,9 @@ class LudoApp {
     this.btnLobbyCopyCode = document.getElementById('btnLobbyCopyCode');
     this.lobbyRelayDot = document.getElementById('lobbyRelayDot');
     this.lobbyRelayText = document.getElementById('lobbyRelayText');
+    this.lobbyAvatarPreview = document.getElementById('lobbyAvatarPreview');
+    this.photoUploadInput = document.getElementById('inputAvatarPhoto');
+    this.btnRemovePhoto = document.getElementById('btnRemovePhoto');
 
     this.playerNameInputsWrap = document.getElementById('playerNamesGrid');
     this.humanColorRow = document.getElementById('humanColorRow');
@@ -3202,6 +3700,24 @@ class LudoApp {
     this.pairingStatusText = document.getElementById('pairingStatusText');
     this.pairingRelayBadge = document.getElementById('pairingRelayBadge');
     this.toastEl = document.getElementById('appToast');
+
+    // Online Room elements
+    this.onlineSetupCard = document.getElementById('onlineSetupCard');
+    this.onlineRoomCard = document.getElementById('onlineRoomCard');
+    this.onlineNameInput = document.getElementById('onlinePlayerName');
+    this.onlineCreateOpts = document.getElementById('onlineCreateOpts');
+    this.onlineJoinOpts = document.getElementById('onlineJoinOpts');
+    this.onlineJoinCodeInput = document.getElementById('onlineJoinCode');
+    this.onlineErrorEl = document.getElementById('onlineErrorMsg');
+    this.onlineCodeShow = document.getElementById('onlineRoomCodeDisplay');
+    this.onlineInviteUrlEl = document.getElementById('onlineInviteUrlText');
+    this.onlineMembersList = document.getElementById('onlineMembersList');
+    this.onlineStatusMsgEl = document.getElementById('onlineLobbyStatus');
+    this.btnOnlineStartMatch = document.getElementById('btnOnlineStartMatch');
+
+    // Chat Modal
+    this.chatLogEl = document.getElementById('chatMessagesList');
+    this.chatInputEl = document.getElementById('chatInputBox');
   }
 
   initSubViews() {
@@ -3211,6 +3727,8 @@ class LudoApp {
       onToggleSound: () => this.toggleSound(),
       onOpenSettings: () => this.openSettingsModal(),
       onOpenPairing: () => this.openPairingModal(),
+      onQuickChat: (txt) => this.sendOnlineChat(txt),
+      onOpenChat: () => this.openChatModal(),
     });
 
     this.remoteUi = new RemoteControllerUI(this.screenRemote, {
@@ -3231,6 +3749,30 @@ class LudoApp {
 
   bindEvents() {
     this.lobbySoundBtn.addEventListener('click', () => this.toggleSound());
+
+    // 3D Photo Avatar upload
+    document.getElementById('btnUploadPhoto').addEventListener('click', () => {
+      this.photoUploadInput.click();
+    });
+    this.photoUploadInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      this.processUploadedPhoto(file);
+    });
+    this.btnRemovePhoto.addEventListener('click', () => {
+      this.avatarDataUrl = null;
+      try { localStorage.removeItem(STORAGE_AVATAR_PHOTO); } catch {}
+      this.renderLobby();
+      this.showToast('Photo removed');
+    });
+
+    document.querySelectorAll('[data-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.lobbyConfig.theme = btn.dataset.theme;
+        this.applyTheme(this.lobbyConfig.theme);
+        this.renderLobby();
+      });
+    });
 
     document.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3260,6 +3802,12 @@ class LudoApp {
       this.startMatch();
     });
 
+    document.getElementById('btnOpenOnlineMode').addEventListener('click', () => {
+      this.onlineState.tab = 'create';
+      this.switchView('online');
+      this.renderOnlineLobby();
+    });
+
     document.getElementById('btnOpenRemoteMode').addEventListener('click', () => {
       this.switchView('remote');
     });
@@ -3270,7 +3818,82 @@ class LudoApp {
     });
 
     this.btnLobbyCopyCode.addEventListener('click', () => {
-      this.copyCodeToClipboard(this.hostCode);
+      this.copyText(this.hostCode, `Code copied: ${this.hostCode}`);
+    });
+
+    // Online Room events
+    document.getElementById('btnOnlineBack').addEventListener('click', () => {
+      this.leaveOnlineRoom();
+      this.switchView('lobby');
+    });
+    document.getElementById('tabOnlineCreate').addEventListener('click', () => {
+      this.onlineState.tab = 'create';
+      this.renderOnlineLobby();
+    });
+    document.getElementById('tabOnlineJoin').addEventListener('click', () => {
+      this.onlineState.tab = 'join';
+      this.renderOnlineLobby();
+    });
+    this.onlineNameInput.addEventListener('input', () => {
+      this.onlineState.playerName = this.onlineNameInput.value;
+      try { localStorage.setItem(STORAGE_PLAYER_NAME, this.onlineState.playerName); } catch {}
+    });
+    document.querySelectorAll('[data-ocount]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.onlineState.targetCount = Number(btn.dataset.ocount);
+        this.renderOnlineLobby();
+      });
+    });
+    document.getElementById('chkOnlineQuick').addEventListener('change', (e) => {
+      this.onlineState.quickMode = e.target.checked;
+    });
+    document.getElementById('btnCreateOnlineRoom').addEventListener('click', () => {
+      this.createOnlineRoom();
+    });
+    document.getElementById('btnJoinOnlineRoom').addEventListener('click', () => {
+      this.joinOnlineRoom();
+    });
+    this.onlineJoinCodeInput.addEventListener('input', () => {
+      const clean = normalizePairingCode(this.onlineJoinCodeInput.value);
+      this.onlineJoinCodeInput.value = clean;
+      this.onlineState.joinCode = clean;
+      this.onlineState.errorMsg = '';
+      this.onlineErrorEl.textContent = '';
+    });
+    document.getElementById('btnCopyOnlineCode').addEventListener('click', () => {
+      this.copyText(this.onlineState.roomCode, `Room Code copied: ${this.onlineState.roomCode}`);
+    });
+    document.getElementById('btnCopyOnlineLink').addEventListener('click', () => {
+      this.copyText(this.getInviteUrl(), 'Play Link copied!');
+    });
+    document.getElementById('btnShareOnlineLink').addEventListener('click', () => {
+      this.shareOnlineInviteLink();
+    });
+    document.getElementById('btnOnlineLobbyChat').addEventListener('click', () => {
+      this.openChatModal();
+    });
+    this.btnOnlineStartMatch.addEventListener('click', () => {
+      this.startOnlineMatch();
+    });
+
+    // Chat modal
+    document.getElementById('btnCloseChat').addEventListener('click', () => {
+      this.closeChatModal();
+    });
+    document.getElementById('btnSendChat').addEventListener('click', () => {
+      this.sendOnlineChat(this.chatInputEl.value);
+      this.chatInputEl.value = '';
+    });
+    this.chatInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        this.sendOnlineChat(this.chatInputEl.value);
+        this.chatInputEl.value = '';
+      }
+    });
+    document.querySelectorAll('[data-qphrase]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.sendOnlineChat(btn.dataset.qphrase);
+      });
     });
 
     // Settings modal buttons
@@ -3283,14 +3906,18 @@ class LudoApp {
     });
     document.getElementById('btnSettingsRestart').addEventListener('click', () => {
       this.modalSettings.classList.add('hidden');
-      this.startMatch();
+      if (this.matchState?.mode === 'online') {
+        if (this.onlineState.isHost) this.startOnlineMatch();
+        else this.showToast('Only Room Host can restart');
+      } else {
+        this.startMatch();
+      }
     });
     document.getElementById('btnSettingsLobby').addEventListener('click', () => {
       this.modalSettings.classList.add('hidden');
       this.exitMatchToLobby();
     });
 
-    // Secret backup gesture inside Settings modal: tap version label 3 times
     let verTaps = 0;
     let verTimer = null;
     document.getElementById('settingsVersionTap').addEventListener('click', () => {
@@ -3313,7 +3940,7 @@ class LudoApp {
       if (e.target === this.modalPairing) this.modalPairing.classList.add('hidden');
     });
     document.getElementById('btnCopyPairingCode').addEventListener('click', () => {
-      this.copyCodeToClipboard(this.hostCode);
+      this.copyText(this.hostCode, `Copied: ${this.hostCode}`);
     });
     document.getElementById('btnRotatePairingCode').addEventListener('click', () => {
       const next = generatePairingCode();
@@ -3328,14 +3955,18 @@ class LudoApp {
     // Winner modal buttons
     document.getElementById('btnWinnerAgain').addEventListener('click', () => {
       this.modalWinner.classList.add('hidden');
-      this.startMatch();
+      if (this.matchState?.mode === 'online') {
+        if (this.onlineState.isHost) this.startOnlineMatch();
+        else this.showToast('Waiting for Room Host');
+      } else {
+        this.startMatch();
+      }
     });
     document.getElementById('btnWinnerLobby').addEventListener('click', () => {
       this.modalWinner.classList.add('hidden');
       this.exitMatchToLobby();
     });
 
-    // Periodic host heartbeat while a remote has recently connected
     setInterval(() => {
       if (this.hostRelay && this.remotePeerSeenAt && Date.now() - this.remotePeerSeenAt < 90000) {
         this.broadcastHostState();
@@ -3343,11 +3974,59 @@ class LudoApp {
     }, 4500);
   }
 
+  checkUrlRoomInvite() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const room = normalizePairingCode(params.get('room') || '');
+      if (room.length === 6) {
+        this.onlineState.tab = 'join';
+        this.onlineState.joinCode = room;
+        this.onlineJoinCodeInput.value = room;
+        this.switchView('online');
+        this.renderOnlineLobby();
+        this.showToast(`Room ${room} link opened! Apna naam daal kar Join karein.`);
+        return;
+      }
+    } catch {}
+    this.switchView('lobby');
+  }
+
+  processUploadedPhoto(file) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.filter = 'contrast(1.12) saturate(1.25)';
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+        this.avatarDataUrl = dataUrl;
+        try { localStorage.setItem(STORAGE_AVATAR_PHOTO, dataUrl); } catch {}
+        this.renderLobby();
+        this.showToast('3D Avatar Photo saved!');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  applyTheme(theme) {
+    document.body.dataset.theme = theme || 'royal';
+  }
+
   switchView(name) {
     this.view = name;
     this.screenLobby.classList.toggle('hidden', name !== 'lobby');
     this.screenBoard.classList.toggle('hidden', name !== 'board');
     this.screenRemote.classList.toggle('hidden', name !== 'remote');
+    this.screenOnline.classList.toggle('hidden', name !== 'online');
   }
 
   toggleSound() {
@@ -3355,7 +4034,7 @@ class LudoApp {
     sound.setMuted(this.soundMuted);
     this.lobbySoundBtn.textContent = this.soundMuted ? '🔇' : '🔊';
     if (this.matchState) {
-      this.boardUi.update(this.matchState, this.legalMoves, null, this.soundMuted);
+      this.refreshBoardUi();
     }
   }
 
@@ -3365,29 +4044,39 @@ class LudoApp {
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => {
       this.toastEl.classList.remove('show');
-    }, 2200);
+    }, 2400);
   }
 
-  copyCodeToClipboard(code) {
+  copyText(text, toastMsg = 'Copied!') {
     try {
       if (window.AndroidBridge?.copyText) {
-        window.AndroidBridge.copyText(code);
-        this.showToast(`Copied: ${code}`);
+        window.AndroidBridge.copyText(text);
+        this.showToast(toastMsg);
         return;
       }
       if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(code).then(() => {
-          this.showToast(`Copied: ${code}`);
-        }).catch(() => this.showToast(`Code: ${code}`));
+        navigator.clipboard.writeText(text).then(() => this.showToast(toastMsg))
+          .catch(() => this.showToast(text));
         return;
       }
     } catch {}
-    this.showToast(`Code: ${code}`);
+    this.showToast(text);
   }
 
   renderLobby() {
     this.lobbySoundBtn.textContent = this.soundMuted ? '🔇' : '🔊';
 
+    if (this.avatarDataUrl) {
+      this.lobbyAvatarPreview.innerHTML = `<img src="${this.avatarDataUrl}" class="lobby-avatar-img" alt="3d" />`;
+      this.btnRemovePhoto.classList.remove('hidden');
+    } else {
+      this.lobbyAvatarPreview.textContent = '👑';
+      this.btnRemovePhoto.classList.add('hidden');
+    }
+
+    document.querySelectorAll('[data-theme]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.theme === this.lobbyConfig.theme);
+    });
     document.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mode === this.lobbyConfig.mode);
     });
@@ -3396,7 +4085,8 @@ class LudoApp {
     });
 
     const activeColors = getDefaultActiveColors(this.lobbyConfig.playerCount);
-    this.humanColorRow.classList.toggle('hidden', this.lobbyConfig.mode !== 'ai');
+    const usesAi = this.lobbyConfig.mode === 'ai' || (this.lobbyConfig.mode === 'quick' && this.lobbyConfig.quickWithBots);
+    this.humanColorRow.classList.toggle('hidden', !usesAi);
 
     const colorPickerEl = document.getElementById('humanColorChips');
     colorPickerEl.innerHTML = activeColors.map((c) => `
@@ -3414,7 +4104,7 @@ class LudoApp {
     });
 
     this.playerNameInputsWrap.innerHTML = activeColors.map((c) => {
-      const isBot = this.lobbyConfig.mode === 'ai' && c !== this.lobbyConfig.humanColor;
+      const isBot = usesAi && c !== this.lobbyConfig.humanColor;
       const val = this.lobbyConfig.names[c] || '';
       return `
         <div class="name-field field-${c}">
@@ -3435,6 +4125,9 @@ class LudoApp {
       inp.addEventListener('input', () => {
         const c = inp.dataset.nameColor;
         this.lobbyConfig.names[c] = inp.value;
+        if (c === 'blue') {
+          try { localStorage.setItem(STORAGE_PLAYER_NAME, inp.value); } catch {}
+        }
       });
     });
 
@@ -3453,14 +4146,457 @@ class LudoApp {
       ? 'Remote Connected'
       : this.hostRelayStatus.online
         ? 'Relay Ready'
-        : 'Connecting Relay...';
+        : 'Offline Ready';
   }
 
   escapeAttr(str) {
     return String(str).replace(/"/g, '&quot;').replace(/</g, '&lt;');
   }
 
-  // ================= HOST RELAY =================
+  // ================= ONLINE MULTIPLAYER ROOM (INTEROP WITH ANDROID APK) =================
+
+  getInviteUrl() {
+    const base = window.location.protocol.startsWith('http')
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://usae4544-art.github.io/ludo-king-remote/';
+    return `${base}?room=${this.onlineState.roomCode}`;
+  }
+
+  shareOnlineInviteLink() {
+    const url = this.getInviteUrl();
+    const text = `Aao mere saath Ludo King khelo! 👑🎲\nRoom Code: ${this.onlineState.roomCode}\nDirect Play Link: ${url}`;
+    if (navigator.share) {
+      navigator.share({ title: 'Ludo King Room Invite', text, url }).catch(() => {
+        this.copyText(url, 'Invite Link copied!');
+      });
+    } else {
+      this.copyText(url, 'Invite Link copied!');
+    }
+  }
+
+  renderOnlineLobby() {
+    const os = this.onlineState;
+    this.onlineNameInput.value = os.playerName || '';
+    document.getElementById('tabOnlineCreate').classList.toggle('active', os.tab === 'create');
+    document.getElementById('tabOnlineJoin').classList.toggle('active', os.tab === 'join');
+    this.onlineCreateOpts.classList.toggle('hidden', os.tab !== 'create');
+    this.onlineJoinOpts.classList.toggle('hidden', os.tab !== 'join');
+
+    document.querySelectorAll('[data-ocount]').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.ocount) === os.targetCount);
+    });
+
+    this.onlineSetupCard.classList.toggle('hidden', os.inRoom);
+    this.onlineRoomCard.classList.toggle('hidden', !os.inRoom);
+
+    if (os.inRoom) {
+      this.onlineCodeShow.textContent = formatPairingCode(os.roomCode);
+      this.onlineInviteUrlEl.textContent = this.getInviteUrl();
+      this.onlineStatusMsgEl.textContent = os.statusMsg;
+      this.onlineMembersList.innerHTML = os.members.map((m) => `
+        <div class="online-member-row">
+          <span class="name-dot" style="background:${COLOR_META[m.color]?.hex || '#fff'}"></span>
+          <span class="om-name">${this.escapeAttr(m.name)}</span>
+          <span class="om-tag">${m.color.toUpperCase()}${m.isHost ? ' • HOST' : ''}</span>
+        </div>
+      `).join('');
+      this.btnOnlineStartMatch.classList.toggle('hidden', !os.isHost);
+      this.btnOnlineStartMatch.disabled = os.members.length < 2;
+      this.btnOnlineStartMatch.textContent = os.members.length >= 2
+        ? 'START ONLINE MATCH'
+        : 'WAITING FOR FRIENDS...';
+    } else {
+      this.onlineErrorEl.textContent = os.errorMsg || '';
+      const joinBtn = document.getElementById('btnJoinOnlineRoom');
+      joinBtn.disabled = os.connecting;
+      joinBtn.textContent = os.connecting ? 'JOINING ROOM...' : 'JOIN & PLAY';
+    }
+  }
+
+  createOnlineRoom() {
+    this.leaveOnlineRoom();
+    const code = generatePairingCode();
+    const myName = (this.onlineState.playerName || 'Host').trim().slice(0, 14) || 'Host';
+    const firstColor = getDefaultActiveColors(this.onlineState.targetCount)[0];
+
+    const relay = createRelayClient({
+      role: 'host',
+      code,
+      topicPrefix: 'ludoking-online-v1',
+      onMessage: (msg) => this.handleOnlineHostMsg(msg),
+    });
+    this.onlineRelay = relay;
+
+    const hostMember = {
+      peerId: relay.selfId,
+      name: myName,
+      color: firstColor,
+      isHost: true,
+    };
+
+    Object.assign(this.onlineState, {
+      isHost: true,
+      inRoom: true,
+      connecting: false,
+      roomCode: code,
+      myColor: firstColor,
+      members: [hostMember],
+      statusMsg: `Room ready! Link share karein ya code ${code} dein.`,
+      errorMsg: '',
+      chatMessages: [],
+      unreadChat: 0,
+    });
+
+    this.broadcastOnlineLobby();
+    this.renderOnlineLobby();
+  }
+
+  joinOnlineRoom() {
+    const clean = normalizePairingCode(this.onlineJoinCodeInput.value || this.onlineState.joinCode);
+    if (clean.length !== 6) {
+      this.onlineState.errorMsg = '6 digits ka sahi Room Code daalein.';
+      this.renderOnlineLobby();
+      return;
+    }
+    this.leaveOnlineRoom();
+    const myName = (this.onlineState.playerName || 'Friend').trim().slice(0, 14) || 'Friend';
+    this.onlineState.isHost = false;
+    this.onlineState.roomCode = clean;
+    this.onlineState.connecting = true;
+    this.onlineState.inRoom = false;
+    this.onlineState.errorMsg = '';
+    this.renderOnlineLobby();
+
+    const relay = createRelayClient({
+      role: 'remote',
+      code: clean,
+      topicPrefix: 'ludoking-online-v1',
+      onStatusChange: (status) => {
+        if (status.online && !this.onlineState.inRoom) {
+          relay.send({ type: 'ONLINE_JOIN', name: myName });
+        }
+      },
+      onMessage: (msg) => this.handleOnlineGuestMsg(msg),
+    });
+    this.onlineRelay = relay;
+
+    relay.send({ type: 'ONLINE_JOIN', name: myName });
+    this.onlineJoinTimer = setInterval(() => {
+      if (!this.onlineState.inRoom && this.onlineRelay) {
+        this.onlineRelay.send({ type: 'ONLINE_JOIN', name: myName });
+      }
+    }, 1100);
+
+    this.onlineConnectTimeout = setTimeout(() => {
+      if (!this.onlineState.inRoom) {
+        this.leaveOnlineRoom();
+        this.onlineState.errorMsg = 'Room nahi mila! Check karein ki Host online hai aur yahi Room Code active hai.';
+        this.renderOnlineLobby();
+      }
+    }, 11000);
+  }
+
+  broadcastOnlineLobby() {
+    if (!this.onlineRelay || !this.onlineState.isHost) return;
+    this.onlineRelay.send({
+      type: 'ONLINE_LOBBY',
+      roomCode: this.onlineState.roomCode,
+      targetCount: this.onlineState.targetCount,
+      quickMode: this.onlineState.quickMode,
+      members: this.onlineState.members,
+    });
+  }
+
+  handleOnlineHostMsg(msg) {
+    const senderId = msg.senderId || '';
+    if (msg.type === 'ONLINE_JOIN' && this.onlineState.inRoom && this.onlineState.isHost) {
+      const existing = this.onlineState.members.find((m) => m.peerId === senderId);
+      if (existing) {
+        this.broadcastOnlineLobby();
+        if (this.matchState?.mode === 'online') this.broadcastOnlineMatch();
+        return;
+      }
+      const allowed = getDefaultActiveColors(this.onlineState.targetCount);
+      const taken = new Set(this.onlineState.members.map((m) => m.color));
+      const freeColor = allowed.find((c) => !taken.has(c));
+      if (!freeColor) return;
+
+      const guestName = String(msg.name || 'Friend').trim().slice(0, 14) || 'Friend';
+      this.onlineState.members = [
+        ...this.onlineState.members,
+        { peerId: senderId, name: guestName, color: freeColor, isHost: false },
+      ];
+      this.onlineState.statusMsg = `${guestName} (${freeColor.toUpperCase()}) joined!`;
+      this.broadcastOnlineLobby();
+      this.renderOnlineLobby();
+      return;
+    }
+
+    if (msg.type === 'ONLINE_CHAT') {
+      this.handleIncomingChat(msg);
+      this.onlineRelay?.send(msg);
+      return;
+    }
+
+    if (!this.matchState || this.matchState.mode !== 'online') return;
+
+    if (msg.type === 'ONLINE_ROLL') {
+      const turnId = Number(msg.turnId);
+      const color = msg.color;
+      if (
+        this.matchState.turnId === turnId &&
+        this.matchState.phase === 'ROLL' &&
+        getCurrentColor(this.matchState) === color
+      ) {
+        this.executeDiceRoll(color);
+      }
+    } else if (msg.type === 'ONLINE_MOVE') {
+      const turnId = Number(msg.turnId);
+      const color = msg.color;
+      const tokenIdx = Number(msg.tokenIdx);
+      if (
+        this.matchState.turnId === turnId &&
+        this.matchState.phase === 'SELECT' &&
+        getCurrentColor(this.matchState) === color
+      ) {
+        const move = this.legalMoves.find((m) => m.tokenIdx === tokenIdx);
+        if (move) {
+          clearTimeout(this.aiTimer);
+          this.performAnimatedMove(color, move);
+        }
+      }
+    }
+  }
+
+  handleOnlineGuestMsg(msg) {
+    if (msg.type === 'ONLINE_LOBBY') {
+      clearTimeout(this.onlineConnectTimeout);
+      clearInterval(this.onlineJoinTimer);
+      const members = Array.isArray(msg.members) ? msg.members : [];
+      const selfId = this.onlineRelay?.selfId || '';
+      const mine = members.find((m) => m.peerId === selfId);
+      Object.assign(this.onlineState, {
+        connecting: false,
+        inRoom: true,
+        myColor: mine?.color || this.onlineState.myColor,
+        targetCount: msg.targetCount || this.onlineState.targetCount,
+        quickMode: Boolean(msg.quickMode),
+        members,
+        statusMsg: `Room ${this.onlineState.roomCode} me connected! Host ke start karne ka wait karein`,
+        errorMsg: '',
+      });
+      if (this.view === 'online') this.renderOnlineLobby();
+      return;
+    }
+
+    if (msg.type === 'ONLINE_CHAT') {
+      this.handleIncomingChat(msg);
+      return;
+    }
+
+    if (msg.type === 'ONLINE_MATCH_STATE') {
+      clearTimeout(this.onlineConnectTimeout);
+      clearInterval(this.onlineJoinTimer);
+      const myColor = this.onlineState.myColor;
+      const activeColors = msg.activeColors || [];
+      if (activeColors.length === 0) return;
+
+      const prevPhase = this.matchState?.phase;
+      const nextState = {
+        matchId: msg.matchId || 'online',
+        mode: 'online',
+        playerCount: activeColors.length,
+        activeColors,
+        humanColor: myColor,
+        threeSixesRule: msg.threeSixesRule !== false,
+        quickWinTargetCount: msg.quickWinTargetCount || 4,
+        players: msg.players || {},
+        tokens: msg.tokens || {},
+        currentIdx: msg.currentIdx || 0,
+        turnId: msg.turnId || 1,
+        phase: String(msg.phase || 'ROLL').toUpperCase(),
+        diceValue: msg.diceValue ?? null,
+        riggedDice: null,
+        consecutiveSixes: msg.consecutiveSixes || 0,
+        winners: msg.winners || [],
+        lastEvent: { message: msg.statusMessage || 'Online Match' },
+      };
+
+      // Normalize players map cleanly
+      for (const c of COLORS) {
+        if (!nextState.players[c]) {
+          nextState.players[c] = { color: c, active: activeColors.includes(c), isAi: false, name: c.toUpperCase(), rank: null };
+        } else {
+          nextState.players[c].color = c;
+        }
+        if (!nextState.tokens[c]) nextState.tokens[c] = [];
+      }
+
+      this.matchState = nextState;
+      const curCol = getCurrentColor(nextState);
+      this.legalMoves = (nextState.phase === 'SELECT' && curCol === myColor && nextState.diceValue)
+        ? getLegalMoves(nextState, myColor, nextState.diceValue)
+        : [];
+
+      if (prevPhase && prevPhase !== 'ROLLING' && nextState.phase === 'ROLLING') sound.playDiceRoll();
+      if (nextState.phase === 'FINISHED' && prevPhase !== 'FINISHED') {
+        sound.playVictory();
+        this.showWinnerModal();
+      }
+
+      if (this.view !== 'board') {
+        this.boardUi.ensureTokens(nextState, this.avatarDataUrl);
+        this.switchView('board');
+      }
+      this.refreshBoardUi();
+    }
+  }
+
+  startOnlineMatch() {
+    if (!this.onlineState.isHost || this.onlineState.members.length < 2) {
+      this.showToast('Kam se kam 2 players join hone chahiye.');
+      return;
+    }
+    const activeColors = this.onlineState.members.map((m) => m.color);
+    const names = {};
+    this.onlineState.members.forEach((m) => { names[m.color] = m.name; });
+
+    this.matchState = createMatch({
+      mode: 'online',
+      playerCount: activeColors.length,
+      activeColors,
+      humanColor: this.onlineState.myColor,
+      names,
+      threeSixesRule: this.lobbyConfig.threeSixesRule,
+      quickRules: this.onlineState.quickMode,
+    });
+    this.legalMoves = [];
+    this.boardUi.ensureTokens(this.matchState, this.avatarDataUrl);
+    this.refreshBoardUi();
+    this.switchView('board');
+    this.broadcastOnlineMatch();
+    this.broadcastHostState();
+  }
+
+  broadcastOnlineMatch() {
+    if (!this.onlineRelay || !this.onlineState.isHost || !this.matchState || this.matchState.mode !== 'online') return;
+    const m = this.matchState;
+    this.onlineRelay.send({
+      type: 'ONLINE_MATCH_STATE',
+      matchId: m.matchId,
+      quickWinTargetCount: m.quickWinTargetCount,
+      threeSixesRule: m.threeSixesRule,
+      currentIdx: m.currentIdx,
+      turnId: m.turnId,
+      phase: m.phase.toUpperCase(),
+      consecutiveSixes: m.consecutiveSixes,
+      statusMessage: m.lastEvent?.message || '',
+      lastReachedHome: Boolean(m.lastEvent?.reachedHome),
+      diceValue: m.diceValue,
+      activeColors: m.activeColors,
+      winners: m.winners,
+      players: m.players,
+      tokens: m.tokens,
+    });
+  }
+
+  leaveOnlineRoom() {
+    clearInterval(this.onlineJoinTimer);
+    clearTimeout(this.onlineConnectTimeout);
+    if (this.onlineRelay) {
+      this.onlineRelay.close();
+      this.onlineRelay = null;
+    }
+    this.seenChatIds.clear();
+    Object.assign(this.onlineState, {
+      inRoom: false,
+      connecting: false,
+      roomCode: '',
+      members: [],
+      errorMsg: '',
+      chatMessages: [],
+      unreadChat: 0,
+      chatOpen: false,
+    });
+  }
+
+  // ================= CHAT =================
+
+  openChatModal() {
+    this.onlineState.chatOpen = true;
+    this.onlineState.unreadChat = 0;
+    this.renderChatLog();
+    this.modalChat.classList.remove('hidden');
+    if (this.matchState) this.refreshBoardUi();
+  }
+
+  closeChatModal() {
+    this.onlineState.chatOpen = false;
+    this.modalChat.classList.add('hidden');
+  }
+
+  sendOnlineChat(rawText) {
+    const text = String(rawText || '').trim().slice(0, 120);
+    if (!text || !this.onlineRelay) return;
+    const chatId = `chat_${this.onlineRelay.selfId}_${Date.now().toString(36)}`;
+    const payload = {
+      type: 'ONLINE_CHAT',
+      chatId,
+      senderPeerId: this.onlineRelay.selfId,
+      senderName: (this.onlineState.playerName || 'Player').trim().slice(0, 14),
+      senderColor: this.onlineState.myColor,
+      text,
+      chatTs: Date.now(),
+    };
+    this.handleIncomingChat(payload);
+    this.onlineRelay.send(payload);
+  }
+
+  handleIncomingChat(msg) {
+    const chatId = msg.chatId;
+    if (!chatId || this.seenChatIds.has(chatId)) return;
+    this.seenChatIds.add(chatId);
+
+    const color = COLORS.includes(msg.senderColor) ? msg.senderColor : 'blue';
+    const name = String(msg.senderName || color.toUpperCase()).slice(0, 14);
+    const text = String(msg.text || '').slice(0, 120);
+    if (!text) return;
+
+    this.onlineState.chatMessages.push({ id: chatId, color, name, text });
+    if (this.onlineState.chatMessages.length > 60) this.onlineState.chatMessages.shift();
+
+    if (this.onlineState.chatOpen) {
+      this.renderChatLog();
+    } else {
+      this.onlineState.unreadChat += 1;
+      sound.playRemoteTap();
+      if (this.matchState) this.refreshBoardUi();
+    }
+
+    if (this.view === 'board' && this.matchState?.mode === 'online') {
+      this.boardUi.showChatBubble(color, name, text);
+    }
+  }
+
+  renderChatLog() {
+    const myCol = this.onlineState.myColor;
+    if (this.onlineState.chatMessages.length === 0) {
+      this.chatLogEl.innerHTML = '<div class="chat-empty">Abhi koi message nahi hai — Hi bhejein!</div>';
+      return;
+    }
+    this.chatLogEl.innerHTML = this.onlineState.chatMessages.map((m) => `
+      <div class="chat-row ${m.color === myCol ? 'mine' : ''}">
+        <div class="chat-msg-card" style="border-color:${COLOR_META[m.color].hex}">
+          <div class="chat-sender" style="color:${COLOR_META[m.color].light}">${this.escapeAttr(m.name)}</div>
+          <div class="chat-txt">${this.escapeAttr(m.text)}</div>
+        </div>
+      </div>
+    `).join('');
+    this.chatLogEl.scrollTop = this.chatLogEl.scrollHeight;
+  }
+
+  // ================= HOST REMOTE RELAY =================
+
   startHostRelay() {
     if (this.hostRelay) {
       this.hostRelay.close();
@@ -3469,6 +4605,7 @@ class LudoApp {
     this.hostRelay = createRelayClient({
       role: 'host',
       code: this.hostCode,
+      topicPrefix: 'ludoking-antigem-v1',
       onStatusChange: (status) => {
         this.hostRelayStatus = status;
         this.renderLobbyPairingChip();
@@ -3482,11 +4619,7 @@ class LudoApp {
 
   buildHostSyncPayload() {
     if (!this.matchState) {
-      return {
-        type: 'SYNC_STATE',
-        inMatch: false,
-        code: this.hostCode,
-      };
+      return { type: 'SYNC_STATE', inMatch: false, code: this.hostCode };
     }
     return {
       type: 'SYNC_STATE',
@@ -3499,6 +4632,9 @@ class LudoApp {
       phase: this.matchState.phase,
       turnId: this.matchState.turnId,
       riggedValue: this.matchState.riggedDice,
+      diceValue: this.matchState.diceValue,
+      statusMessage: this.matchState.lastEvent?.message || '',
+      tokens: this.matchState.tokens,
     };
   }
 
@@ -3548,10 +4684,11 @@ class LudoApp {
     const list = this.hostRelayStatus.transports;
     this.pairingRelayBadge.textContent = list.length > 0
       ? `Online (${list.join(' + ')})`
-      : 'Connecting relay...';
+      : 'Offline LAN Ready';
   }
 
-  // ================= SETTINGS & GAME FLOW =================
+  // ================= GAMEPLAY & ANIMATIONS =================
+
   openSettingsModal() {
     this.updateSettingsModalText();
     this.modalSettings.classList.remove('hidden');
@@ -3563,11 +4700,22 @@ class LudoApp {
       : '🔊 Sound: ON';
   }
 
+  refreshBoardUi(overrideItem = null) {
+    if (!this.matchState) return;
+    this.boardUi.update(this.matchState, this.legalMoves, overrideItem, {
+      soundMuted: this.soundMuted,
+      onlineMyColor: this.matchState.mode === 'online' ? this.onlineState.myColor : null,
+      unreadChat: this.onlineState.unreadChat,
+      avatarDataUrl: this.avatarDataUrl,
+    });
+  }
+
   startMatch() {
     clearTimeout(this.aiTimer);
     clearTimeout(this.rollTimer);
     this.isAnimatingMove = false;
     this.legalMoves = [];
+    this.leaveOnlineRoom();
 
     const activeColors = getDefaultActiveColors(this.lobbyConfig.playerCount);
     this.matchState = createMatch({
@@ -3576,11 +4724,12 @@ class LudoApp {
       activeColors,
       humanColor: this.lobbyConfig.humanColor,
       threeSixesRule: this.lobbyConfig.threeSixesRule,
+      quickWithBots: this.lobbyConfig.quickWithBots,
       names: this.lobbyConfig.names,
     });
 
-    this.boardUi.ensureTokens(this.matchState);
-    this.boardUi.update(this.matchState, [], null, this.soundMuted);
+    this.boardUi.ensureTokens(this.matchState, this.avatarDataUrl);
+    this.refreshBoardUi();
     this.switchView('board');
     this.broadcastHostState();
     this.scheduleAiIfNeeded();
@@ -3592,6 +4741,7 @@ class LudoApp {
     this.isAnimatingMove = false;
     this.matchState = null;
     this.legalMoves = [];
+    this.leaveOnlineRoom();
     this.switchView('lobby');
     this.renderLobby();
     this.broadcastHostState();
@@ -3601,23 +4751,34 @@ class LudoApp {
     if (!this.matchState || this.isAnimatingMove) return;
     if (this.matchState.phase !== 'ROLL') return;
     const current = getCurrentColor(this.matchState);
-    if (color !== current) return;
-    if (this.matchState.players[current].isAi) return;
+    if (color !== current || this.matchState.players[current].isAi) return;
+
+    if (this.matchState.mode === 'online') {
+      if (color !== this.onlineState.myColor) return;
+      if (!this.onlineState.isHost) {
+        sound.playDiceRoll();
+        triggerHaptic(15);
+        this.onlineRelay?.send({
+          type: 'ONLINE_ROLL',
+          turnId: this.matchState.turnId,
+          color,
+        });
+        return;
+      }
+    }
 
     this.executeDiceRoll(current);
   }
 
   executeDiceRoll(color) {
     clearTimeout(this.rollTimer);
-    this.matchState = {
-      ...this.matchState,
-      phase: 'ROLLING',
-    };
-    this.boardUi.update(this.matchState, [], null, this.soundMuted);
+    this.matchState = { ...this.matchState, phase: 'ROLLING' };
+    this.refreshBoardUi();
     this.boardUi.animateDice(color);
     sound.playDiceRoll();
     triggerHaptic(15);
     this.broadcastHostState();
+    this.broadcastOnlineMatch();
 
     this.rollTimer = setTimeout(() => {
       if (!this.matchState || this.matchState.phase !== 'ROLLING') return;
@@ -3625,8 +4786,9 @@ class LudoApp {
       this.boardUi.stopDiceAnimation(color, result.roll);
       this.matchState = result.state;
       this.legalMoves = result.legalMoves;
-      this.boardUi.update(this.matchState, this.legalMoves, null, this.soundMuted);
+      this.refreshBoardUi();
       this.broadcastHostState();
+      this.broadcastOnlineMatch();
 
       if (result.threeSixesForfeit || result.legalMoves.length === 0) {
         this.scheduleAiIfNeeded();
@@ -3637,18 +4799,13 @@ class LudoApp {
       if (player.isAi) {
         const pick = chooseBestAiMove(this.matchState, color, result.roll);
         if (pick) {
-          this.aiTimer = setTimeout(() => {
-            this.performAnimatedMove(color, pick);
-          }, 420);
+          this.aiTimer = setTimeout(() => this.performAnimatedMove(color, pick), 420);
         }
         return;
       }
 
-      // Human convenience: if only 1 distinct legal move exists, move smoothly after brief beat
       if (hasSingleDistinctMove(this.legalMoves)) {
-        this.aiTimer = setTimeout(() => {
-          this.performAnimatedMove(color, this.legalMoves[0]);
-        }, 320);
+        this.aiTimer = setTimeout(() => this.performAnimatedMove(color, this.legalMoves[0]), 400);
       }
     }, 560);
   }
@@ -3661,6 +4818,20 @@ class LudoApp {
 
     const move = this.legalMoves.find((m) => m.tokenIdx === tokenIdx);
     if (!move) return;
+
+    if (this.matchState.mode === 'online') {
+      if (color !== this.onlineState.myColor) return;
+      if (!this.onlineState.isHost) {
+        this.onlineRelay?.send({
+          type: 'ONLINE_MOVE',
+          turnId: this.matchState.turnId,
+          color,
+          tokenIdx,
+        });
+        return;
+      }
+    }
+
     clearTimeout(this.aiTimer);
     this.performAnimatedMove(color, move);
   }
@@ -3668,44 +4839,61 @@ class LudoApp {
   async performAnimatedMove(color, move) {
     if (!this.matchState || this.isAnimatingMove) return;
     this.isAnimatingMove = true;
-    this.matchState = {
-      ...this.matchState,
-      phase: 'MOVING',
-    };
+    this.matchState = { ...this.matchState, phase: 'MOVING' };
     this.legalMoves = [];
-    this.boardUi.update(this.matchState, [], null, this.soundMuted);
+    this.refreshBoardUi();
     this.broadcastHostState();
+    this.broadcastOnlineMatch();
 
     if (move.kind === 'unlock') {
       sound.playUnlock();
-      this.boardUi.update(this.matchState, [], { color, tokenIdx: move.tokenIdx, progress: 0 }, this.soundMuted);
+      this.refreshBoardUi({ color, tokenIdx: move.tokenIdx, progress: 0 });
       this.boardUi.pulseTokenHop(color, move.tokenIdx);
-      await waitMs(230);
+      const pt = getTokenCoords(color, move.tokenIdx, 0);
+      this.boardUi.showBurst(pt[0], pt[1], 'OUT!', false);
+      await waitMs(260);
     } else {
       const steps = move.toProgress - move.fromProgress;
       for (let s = 1; s <= steps; s += 1) {
         const prog = move.fromProgress + s;
         sound.playHop(s - 1);
-        this.boardUi.update(this.matchState, [], { color, tokenIdx: move.tokenIdx, progress: prog }, this.soundMuted);
+        this.refreshBoardUi({ color, tokenIdx: move.tokenIdx, progress: prog });
         this.boardUi.pulseTokenHop(color, move.tokenIdx);
-        await waitMs(165);
+        await waitMs(160);
       }
     }
 
     const committed = commitTokenMove(this.matchState, move.tokenIdx);
-    this.matchState = committed;
-    this.isAnimatingMove = false;
 
     if (committed.lastEvent?.captures?.length > 0) {
       sound.playCapture();
-      triggerHaptic(35);
+      triggerHaptic(40);
+      const cap = committed.lastEvent.captures[0];
+      const cutCoords = getTokenCoords(color, move.tokenIdx, move.toProgress);
+      const yardCoords = getTokenCoords(cap.color, cap.tokenIdx, -1);
+      this.boardUi.showBurst(cutCoords[0], cutCoords[1], 'CUT! 💥', true);
+
+      // Animate captured pawn flying back to its yard socket
+      for (let f = 1; f <= 6; f += 1) {
+        const t = f / 6;
+        const arc = Math.sin(t * Math.PI);
+        const cx = cutCoords[0] + (yardCoords[0] - cutCoords[0]) * t;
+        const cy = cutCoords[1] + (yardCoords[1] - cutCoords[1]) * t - 1.1 * arc;
+        this.refreshBoardUi({ color: cap.color, tokenIdx: cap.tokenIdx, coords: [cx, cy] });
+        await waitMs(48);
+      }
     } else if (committed.lastEvent?.reachedHome || committed.lastEvent?.type === 'HOME') {
       sound.playHome();
-      triggerHaptic(28);
+      triggerHaptic(30);
+      const homePt = getTokenCoords(color, move.tokenIdx, 56);
+      this.boardUi.showBurst(homePt[0], homePt[1], 'HOME! 👑', false);
     }
 
-    this.boardUi.update(this.matchState, [], null, this.soundMuted);
+    this.matchState = committed;
+    this.isAnimatingMove = false;
+    this.refreshBoardUi();
     this.broadcastHostState();
+    this.broadcastOnlineMatch();
 
     if (this.matchState.phase === 'FINISHED') {
       sound.playVictory();
@@ -3723,7 +4911,7 @@ class LudoApp {
     if (!this.matchState.players[current].isAi) return;
 
     const hasRemote = this.remotePeerSeenAt && (Date.now() - this.remotePeerSeenAt < 45000);
-    const delay = hasRemote ? 1350 : 780;
+    const delay = hasRemote ? 1300 : 750;
     this.aiTimer = setTimeout(() => {
       if (this.matchState && this.matchState.phase === 'ROLL' && getCurrentColor(this.matchState) === current) {
         this.executeDiceRoll(current);
@@ -3748,6 +4936,7 @@ class LudoApp {
   }
 
   // ================= REMOTE CONTROLLER (PHONE 2) =================
+
   connectRemote(code) {
     this.disconnectRemote(false);
     this.remoteConnected = false;
@@ -3755,6 +4944,7 @@ class LudoApp {
     this.remoteRelay = createRelayClient({
       role: 'remote',
       code,
+      topicPrefix: 'ludoking-antigem-v1',
       onStatusChange: (status) => {
         if (status.online && !this.remoteConnected) {
           this.remoteRelay?.send({ type: 'HELLO' });
@@ -3777,7 +4967,6 @@ class LudoApp {
       },
     });
 
-    // Send HELLO retries while waiting for host SYNC_STATE
     this.remoteRelay.send({ type: 'HELLO' });
     this.remoteHelloTimer = setInterval(() => {
       if (!this.remoteConnected && this.remoteRelay) {
@@ -3817,32 +5006,6 @@ class LudoApp {
       value,
     });
   }
-
-  handleHardwareBack() {
-    if (!this.modalPairing.classList.contains('hidden')) {
-      this.modalPairing.classList.add('hidden');
-      return true;
-    }
-    if (!this.modalSettings.classList.contains('hidden')) {
-      this.modalSettings.classList.add('hidden');
-      return true;
-    }
-    if (!this.modalWinner.classList.contains('hidden')) {
-      this.modalWinner.classList.add('hidden');
-      this.exitMatchToLobby();
-      return true;
-    }
-    if (this.view === 'board') {
-      this.openSettingsModal();
-      return true;
-    }
-    if (this.view === 'remote') {
-      this.disconnectRemote();
-      this.switchView('lobby');
-      return true;
-    }
-    return false;
-  }
 }
 
 function waitMs(ms) {
@@ -3852,7 +5015,6 @@ function waitMs(ms) {
 window.addEventListener('DOMContentLoaded', () => {
   const app = new LudoApp();
   window.__ludoApp = app;
-  window.__onHardwareBack = () => app.handleHardwareBack();
 });
 })();
   </script>

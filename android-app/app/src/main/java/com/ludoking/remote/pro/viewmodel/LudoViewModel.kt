@@ -5,6 +5,9 @@ import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ludoking.remote.pro.audio.SoundEngine
@@ -15,6 +18,7 @@ import com.ludoking.remote.pro.engine.LudoEngine
 import com.ludoking.remote.pro.model.ActiveChatBubble
 import com.ludoking.remote.pro.model.BoardTheme
 import com.ludoking.remote.pro.model.BotDifficulty
+import com.ludoking.remote.pro.model.CharacterStyle
 import com.ludoking.remote.pro.model.ChatMessage
 import com.ludoking.remote.pro.model.GameMode
 import com.ludoking.remote.pro.model.LegalMove
@@ -81,6 +85,7 @@ data class BoardBurst(
     val point: BoardPoint,
     val color: PlayerColor,
     val isCapture: Boolean,
+    val label: String = "",
     val id: Long
 )
 
@@ -109,11 +114,14 @@ data class UpdateDialogState(
 data class AppUiState(
     val route: AppRoute = AppRoute.HOME,
     val profile: PlayerProfile = PlayerProfile(),
+    val avatarBitmap: ImageBitmap? = null,
     val setup: MatchSetupConfig = MatchSetupConfig(),
     val match: MatchState? = null,
     val legalMoves: List<LegalMove> = emptyList(),
     val rollingFace: Int? = null,
     val animatingPawn: AnimatingPawn? = null,
+    val trailPoints: List<BoardPoint> = emptyList(),
+    val returningPawn: AnimatingPawn? = null,
     val burst: BoardBurst? = null,
     val hostPairingCode: String = "492817",
     val hostRelayStatus: RelayStatus = RelayStatus(),
@@ -136,6 +144,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private val _ui = MutableStateFlow(
         AppUiState(
             profile = store.loadProfile(),
+            avatarBitmap = store.loadAvatarBitmap()?.asImageBitmap(),
             hostPairingCode = store.loadOrGenerateHostCode(),
             remoteUi = RemoteUiState(recentCode = store.loadLastRemoteCode())
         )
@@ -276,13 +285,41 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     // ================= PROFILE & SETTINGS =================
 
-    fun updateProfile(name: String, avatarIndex: Int) {
+    fun updateProfile(name: String, avatarIndex: Int, style: CharacterStyle = _ui.value.profile.characterStyle) {
         val cleanName = name.trim().ifEmpty { "King" }.take(14)
-        val next = _ui.value.profile.copy(name = cleanName, avatarIndex = avatarIndex)
+        val next = _ui.value.profile.copy(
+            name = cleanName,
+            avatarIndex = avatarIndex,
+            characterStyle = style
+        )
         store.saveProfile(next)
         _ui.update { it.copy(profile = next) }
         updateSetupHumanName(cleanName)
-        showToast("Profile saved")
+        showToast("3D Profile saved")
+    }
+
+    fun uploadAvatarPhoto(uri: Uri) {
+        viewModelScope.launch {
+            val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                store.saveAvatarFromUri(uri)
+            }
+            if (bmp != null) {
+                val next = _ui.value.profile.copy(hasCustomPhoto = true)
+                store.saveProfile(next)
+                _ui.update { it.copy(profile = next, avatarBitmap = bmp.asImageBitmap()) }
+                showToast("3D Character photo updated!")
+            } else {
+                showToast("Photo load nahi ho payi")
+            }
+        }
+    }
+
+    fun removeAvatarPhoto() {
+        store.clearAvatarPhoto()
+        val next = _ui.value.profile.copy(hasCustomPhoto = false)
+        store.saveProfile(next)
+        _ui.update { it.copy(profile = next, avatarBitmap = null) }
+        showToast("Photo removed")
     }
 
     fun selectTheme(theme: BoardTheme) {
@@ -500,8 +537,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                     animateAndCommitMove(color, aiPick)
                 }
             } else if (LudoEngine.hasSingleDistinctMove(outcome.legalMoves)) {
-                // Auto-move when only one distinct move exists
-                delay(280)
+                // Show rolled face cleanly for a moment before auto-moving single option
+                delay(420)
                 animateAndCommitMove(color, outcome.legalMoves.first())
             }
         }
@@ -549,18 +586,23 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             sound.playUnlock()
             val startPt = BoardGeometry.getTokenCoords(color, move.tokenIdx, -1)
             val endPt = BoardGeometry.getTokenCoords(color, move.tokenIdx, 0)
-            interpolatePawnStep(color, move.tokenIdx, startPt, endPt, durationMs = 210L)
+            interpolatePawnStep(color, move.tokenIdx, startPt, endPt, durationMs = 240L, baseScale = 1.15f)
         } else {
             val totalSteps = move.toProgress - move.fromProgress
+            val trail = mutableListOf<BoardPoint>()
             for (s in 1..totalSteps) {
                 val fromP = move.fromProgress + s - 1
                 val toP = move.fromProgress + s
                 val p1 = BoardGeometry.getTokenCoords(color, move.tokenIdx, fromP)
                 val p2 = BoardGeometry.getTokenCoords(color, move.tokenIdx, toP)
+                trail.add(p1)
+                if (trail.size > 4) trail.removeAt(0)
+                _ui.update { it.copy(trailPoints = trail.toList()) }
                 sound.playHop(s - 1)
-                interpolatePawnStep(color, move.tokenIdx, p1, p2, durationMs = 145L)
+                interpolatePawnStep(color, move.tokenIdx, p1, p2, durationMs = 150L)
             }
         }
+        _ui.update { it.copy(trailPoints = emptyList()) }
 
         val currentBeforeCommit = _ui.value.match ?: return
         val committed = LudoEngine.commitTokenMove(currentBeforeCommit, move.tokenIdx)
@@ -568,13 +610,38 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         var burst: BoardBurst? = null
         if (committed.lastCaptures.isNotEmpty()) {
             sound.playCapture()
-            sound.haptic(40)
+            sound.haptic(45)
+            val cutPt = BoardGeometry.getTokenCoords(color, move.tokenIdx, move.toProgress)
             burst = BoardBurst(
-                point = BoardGeometry.getTokenCoords(color, move.tokenIdx, move.toProgress),
+                point = cutPt,
                 color = color,
                 isCapture = true,
+                label = "CUT! 💥",
                 id = System.currentTimeMillis()
             )
+            _ui.update { it.copy(burst = burst, animatingPawn = null) }
+
+            // Fly captured opponent pawn back along an arc to its Yard socket!
+            val firstCap = committed.lastCaptures.first()
+            val yardPt = BoardGeometry.getTokenCoords(firstCap.color, firstCap.tokenIdx, -1)
+            val frames = 10
+            for (f in 1..frames) {
+                val t = f.toFloat() / frames
+                val arc = sin(t * PI).toFloat()
+                val rx = cutPt.x + (yardPt.x - cutPt.x) * t
+                val ry = cutPt.y + (yardPt.y - cutPt.y) * t - 1.1f * arc
+                _ui.update {
+                    it.copy(
+                        returningPawn = AnimatingPawn(
+                            color = firstCap.color,
+                            tokenIdx = firstCap.tokenIdx,
+                            point = BoardPoint(rx, ry),
+                            hopScale = 1f + 0.35f * arc
+                        )
+                    )
+                }
+                delay(30)
+            }
         } else if (committed.lastReachedHome) {
             sound.playHome()
             sound.haptic(30)
@@ -582,6 +649,15 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 point = BoardGeometry.getTokenCoords(color, move.tokenIdx, move.toProgress),
                 color = color,
                 isCapture = false,
+                label = "HOME! 👑",
+                id = System.currentTimeMillis()
+            )
+        } else if (move.kind == MoveKind.UNLOCK) {
+            burst = BoardBurst(
+                point = BoardGeometry.getTokenCoords(color, move.tokenIdx, 0),
+                color = color,
+                isCapture = false,
+                label = "OUT!",
                 id = System.currentTimeMillis()
             )
         }
@@ -590,6 +666,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 match = committed,
                 animatingPawn = null,
+                returningPawn = null,
                 burst = burst
             )
         }
@@ -598,7 +675,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
         if (burst != null) {
             viewModelScope.launch {
-                delay(550)
+                delay(650)
                 if (_ui.value.burst?.id == burst.id) {
                     _ui.update { it.copy(burst = null) }
                 }
@@ -619,7 +696,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         tokenIdx: Int,
         from: BoardPoint,
         to: BoardPoint,
-        durationMs: Long
+        durationMs: Long,
+        baseScale: Float = 1f
     ) {
         val frames = 6
         val frameDelay = (durationMs / frames).coerceAtLeast(16L)
@@ -628,13 +706,13 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             val x = from.x + (to.x - from.x) * t
             val y = from.y + (to.y - from.y) * t
             val arc = sin(t * PI).toFloat()
-            val hopScale = 1f + 0.28f * arc
+            val hopScale = baseScale + 0.30f * arc
             _ui.update {
                 it.copy(
                     animatingPawn = AnimatingPawn(
                         color = color,
                         tokenIdx = tokenIdx,
-                        point = BoardPoint(x, y - 0.22f * arc),
+                        point = BoardPoint(x, y - 0.25f * arc),
                         hopScale = hopScale
                     )
                 )
@@ -687,6 +765,33 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 onlineUi = OnlineRoomUiState(playerName = profName)
             )
         }
+    }
+
+    fun openOnlineRoomWithCode(rawCode: String) {
+        val clean = rawCode.filter { it.isDigit() }.take(6)
+        val profName = _ui.value.profile.name
+        _ui.update {
+            it.copy(
+                route = AppRoute.ONLINE_ROOM,
+                onlineUi = OnlineRoomUiState(
+                    playerName = profName,
+                    joinCodeInput = clean
+                )
+            )
+        }
+        if (clean.length == 6) {
+            joinOnlineRoom()
+        }
+    }
+
+    fun getOnlineRoomInviteUrl(): String {
+        val code = _ui.value.onlineUi.roomCode
+        return "https://usae4544-art.github.io/ludo-king-remote/?room=$code"
+    }
+
+    fun buildShareInviteText(): String {
+        val code = _ui.value.onlineUi.roomCode
+        return "Aao mere saath Ludo King khelo! 👑🎲\nRoom Code: $code\nDirect Play Link (App na ho tab bhi browser me chalega): ${getOnlineRoomInviteUrl()}"
     }
 
     fun closeOnlineRoomScreen() {

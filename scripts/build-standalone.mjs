@@ -43,11 +43,6 @@ export async function buildStandalone() {
 
   const outPath = path.join(PUBLIC_DIR, 'ludo-standalone.html');
   await fs.writeFile(outPath, standaloneHtml, 'utf8');
-
-  const androidWww = path.join(ROOT, 'android-app/app/src/main/assets/www');
-  await fs.mkdir(androidWww, { recursive: true });
-  await fs.writeFile(path.join(androidWww, 'index.html'), standaloneHtml, 'utf8');
-
   return outPath;
 }
 

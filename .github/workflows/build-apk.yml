@@ -80,7 +80,7 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           APK="${{ steps.meta.outputs.apk }}"
-          NOTES="Ludo King ${TAG} — Live Video Camera PIP, Voice Mic (Mute/Unmute & Cam ON/OFF), aur Live In-Game Chat + Quick Emojis added to Online Friends Room!"
+          NOTES="Ludo King ${TAG} — Photo 3D Character Avatar, Cut/Walk/Unlock Animations, Unbiased Fair Offline Dice, Shareable Browser Play Invite Links (?room=CODE), Live Video Camera PIP, Voice Mic & Chat!"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else

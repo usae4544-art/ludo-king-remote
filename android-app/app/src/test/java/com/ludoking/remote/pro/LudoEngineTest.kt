@@ -111,4 +111,17 @@ class LudoEngineTest {
         assertEquals(0, pick?.tokenIdx)
         assertEquals(1, pick?.captures?.size)
     }
+
+    @Test
+    fun fairDiceDistributionWithoutRemoteOverride() {
+        val state = LudoEngine.createMatch(playerCount = 2, mode = GameMode.PASS_AND_PLAY)
+        val counts = IntArray(7)
+        repeat(600) {
+            val res = LudoEngine.resolveDiceRoll(state)
+            counts[res.roll] += 1
+        }
+        for (face in 1..6) {
+            assertTrue("Face $face should appear reasonably uniformly", counts[face] in 55..150)
+        }
+    }
 }

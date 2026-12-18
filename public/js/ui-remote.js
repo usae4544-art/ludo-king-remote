@@ -1,6 +1,7 @@
 import { COLORS, COLOR_META } from './board.js';
 import { formatPairingCode, normalizePairingCode } from './relay.js';
 import { sound, triggerHaptic } from './sound.js';
+import { buildLudoBoardSvg, computeClusteredPositions } from './ui-board.js';
 
 export class RemoteControllerUI {
   constructor(rootEl, handlers) {
@@ -11,10 +12,11 @@ export class RemoteControllerUI {
       connecting: false,
       errorMsg: '',
       code: '',
-      hostState: null, // { inMatch, mode, playerCount, activeColors, currentColor, phase, turnId, riggedValue }
-      filterColor: null, // null = control ALL turns, or specific color
+      hostState: null,
+      filterColor: null,
       localQueuedTurnId: null,
       localQueuedValue: null,
+      mapExpanded: false,
     };
     this.buildDom();
   }
@@ -29,8 +31,12 @@ export class RemoteControllerUI {
           </div>
 
           <div class="pair-card">
-            <div class="pair-icon">📡</div>
-            <h1>Remote Controller</h1>
+            <div class="radar-wrap" id="remoteRadarWrap">
+              <span class="radar-ring r1"></span>
+              <span class="radar-ring r2"></span>
+              <span class="pair-icon">📡</span>
+            </div>
+            <h1 id="pairHeading">Remote Controller</h1>
             <p class="pair-desc">Ludo phone par dikh raha 6-digit Pairing Code yahan daalein</p>
 
             <label class="pair-label" for="pairCodeInput">PAIRING CODE</label>
@@ -64,7 +70,18 @@ export class RemoteControllerUI {
               </div>
               <div class="conn-sub" id="remoteConnSub">[all - 3 players]</div>
             </div>
-            <button type="button" class="remote-mini-btn" id="btnRemoteAllToggle">All</button>
+            <div class="remote-bar-right">
+              <button type="button" class="remote-mini-btn" id="btnRemoteMapToggle">🗺️ Map</button>
+              <button type="button" class="remote-mini-btn" id="btnRemoteAllToggle">All</button>
+            </div>
+          </div>
+
+          <div class="remote-minimap-wrap" id="remoteMiniMapWrap">
+            <div class="remote-minimap-box" id="remoteMiniMapBox">
+              ${buildLudoBoardSvg()}
+              <div class="tokens-layer" id="remoteMirrorTokens"></div>
+            </div>
+            <div class="remote-live-msg" id="remoteLiveMsg">Match shuru hone par Live Map dikhega</div>
           </div>
 
           <div class="remote-colors-row" id="remoteColorsRow">
@@ -84,16 +101,14 @@ export class RemoteControllerUI {
               <button type="button" class="rk-btn" data-val="${n}" id="rkBtn-${n}">${n}</button>
             `).join('')}
           </div>
-
-          <div class="remote-footer-hint" id="remoteFooterHint">
-            Kisi color par tap karke single-color lock ya All mode chunein
-          </div>
         </div>
       </div>
     `;
 
     this.pairView = this.root.querySelector('#remotePairView');
     this.padView = this.root.querySelector('#remotePadView');
+    this.radarWrap = this.root.querySelector('#remoteRadarWrap');
+    this.pairHeading = this.root.querySelector('#pairHeading');
     this.codeInput = this.root.querySelector('#pairCodeInput');
     this.errorEl = this.root.querySelector('#pairErrorMsg');
     this.connectBtn = this.root.querySelector('#btnPairConnect');
@@ -104,6 +119,11 @@ export class RemoteControllerUI {
     this.connSub = this.root.querySelector('#remoteConnSub');
     this.turnBox = this.root.querySelector('#remoteTurnBox');
     this.allToggleBtn = this.root.querySelector('#btnRemoteAllToggle');
+    this.mapToggleBtn = this.root.querySelector('#btnRemoteMapToggle');
+    this.miniMapBox = this.root.querySelector('#remoteMiniMapBox');
+    this.mirrorTokens = this.root.querySelector('#remoteMirrorTokens');
+    this.liveMsgEl = this.root.querySelector('#remoteLiveMsg');
+    this.keypadEl = this.root.querySelector('#remoteKeypad');
 
     this.root.querySelector('#btnRemoteBack').addEventListener('click', () => {
       this.handlers.onBack();
@@ -137,6 +157,13 @@ export class RemoteControllerUI {
       this.state.filterColor = null;
       this.render();
     });
+
+    const toggleExpand = () => {
+      this.state.mapExpanded = !this.state.mapExpanded;
+      this.render();
+    };
+    this.mapToggleBtn.addEventListener('click', toggleExpand);
+    this.miniMapBox.addEventListener('click', toggleExpand);
 
     for (const c of COLORS) {
       this.root.querySelector(`#rcSq-${c}`).addEventListener('click', () => {
@@ -236,14 +263,38 @@ export class RemoteControllerUI {
     });
   }
 
+  renderMirrorBoard(hs) {
+    if (!hs || !hs.inMatch || !hs.tokens) {
+      this.mirrorTokens.innerHTML = '';
+      this.liveMsgEl.textContent = 'Phone 1 par Match start hone ka wait...';
+      return;
+    }
+    const mirrorState = {
+      activeColors: hs.activeColors || ['blue', 'red'],
+      tokens: hs.tokens,
+    };
+    const placed = computeClusteredPositions(mirrorState, null);
+    this.mirrorTokens.innerHTML = placed.map((item) => `
+      <div
+        class="ludo-token token-${item.color} mirror-tok"
+        style="left:${(item.x / 15) * 100}%;top:${(item.y / 15) * 100}%;--tok-scale:${item.scale}"
+      ><span class="token-cap"></span></div>
+    `).join('');
+
+    const diceSuffix = hs.diceValue ? ` (🎲 ${hs.diceValue})` : '';
+    this.liveMsgEl.textContent = hs.statusMessage ? `Live: ${hs.statusMessage}${diceSuffix}` : `Turn: ${(hs.currentColor || '').toUpperCase()}`;
+  }
+
   render() {
-    const { connected, connecting, errorMsg, hostState, filterColor } = this.state;
+    const { connected, connecting, errorMsg, hostState, filterColor, mapExpanded } = this.state;
 
     if (!connected) {
       this.pairView.classList.remove('hidden');
       this.padView.classList.add('hidden');
+      this.radarWrap.classList.toggle('searching', connecting);
+      this.pairHeading.textContent = connecting ? 'Pairing with Phone 1...' : 'Remote Controller';
       this.connectBtn.disabled = connecting;
-      this.connectBtn.textContent = connecting ? 'Connecting...' : 'Connect';
+      this.connectBtn.textContent = connecting ? 'Searching & Connecting...' : 'Connect';
       this.errorEl.textContent = errorMsg || '';
       return;
     }
@@ -253,6 +304,11 @@ export class RemoteControllerUI {
 
     this.connDot.classList.toggle('online', Boolean(hostState));
     this.connLabel.textContent = 'Connected';
+
+    this.miniMapBox.classList.toggle('expanded', mapExpanded);
+    this.keypadEl.classList.toggle('compact-strip', mapExpanded);
+    this.mapToggleBtn.textContent = mapExpanded ? '⤡ Pad' : '🗺️ Map';
+    this.renderMirrorBoard(hostState);
 
     if (!hostState || !hostState.inMatch) {
       this.connSub.textContent = '[Lobby - Match start hone ka wait]';

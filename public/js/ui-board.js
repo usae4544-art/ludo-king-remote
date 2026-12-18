@@ -7,13 +7,6 @@ import {
   getTokenCoords,
 } from './board.js';
 
-const CORNER_ORDER = [
-  { color: 'red', pos: 'top-left' },
-  { color: 'green', pos: 'top-right' },
-  { color: 'blue', pos: 'bottom-left' },
-  { color: 'yellow', pos: 'bottom-right' },
-];
-
 const START_ARROWS = [
   { row: 6, col: 1, color: COLOR_META.red.hex, dir: '→' },
   { row: 1, col: 8, color: COLOR_META.green.hex, dir: '↓' },
@@ -40,15 +33,11 @@ function starSvg(cx, cy, r = 32, fill = '#94a3b8') {
   return `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="#475569" stroke-width="2" />`;
 }
 
-/**
- * Generates crisp SVG markup for the classic 15x15 Ludo King board.
- */
 export function buildLudoBoardSvg() {
   const parts = [];
   parts.push('<svg class="ludo-board-svg" viewBox="0 0 1500 1500" xmlns="http://www.w3.org/2000/svg">');
   parts.push('<rect x="0" y="0" width="1500" height="1500" fill="#ffffff" />');
 
-  // Outer 52 cells
   OUTER_TRACK.forEach(([row, col], idx) => {
     let fill = '#ffffff';
     if (idx === 0) fill = COLOR_META.red.hex;
@@ -65,14 +54,12 @@ export function buildLudoBoardSvg() {
     }
   });
 
-  // Start cell arrows/stars
   START_ARROWS.forEach((a) => {
     parts.push(
       `<text x="${a.col * 100 + 50}" y="${a.row * 100 + 67}" text-anchor="middle" font-size="54" font-weight="900" fill="#ffffff" opacity="0.95">${a.dir}</text>`
     );
   });
 
-  // 4 colored home stretch lanes
   for (const color of COLORS) {
     const hex = COLOR_META[color].hex;
     for (const [row, col] of HOME_STRETCH[color]) {
@@ -82,7 +69,6 @@ export function buildLudoBoardSvg() {
     }
   }
 
-  // 4 Corner Yards (6x6 each)
   const yards = [
     { color: 'red', x: 0, y: 0 },
     { color: 'green', x: 900, y: 0 },
@@ -104,7 +90,6 @@ export function buildLudoBoardSvg() {
     }
   }
 
-  // Center 3x3 Home Triangles
   parts.push(`<polygon points="600,600 750,750 600,900" fill="${COLOR_META.red.hex}" stroke="#1e293b" stroke-width="4" />`);
   parts.push(`<polygon points="600,600 900,600 750,750" fill="${COLOR_META.green.hex}" stroke="#1e293b" stroke-width="4" />`);
   parts.push(`<polygon points="900,600 900,900 750,750" fill="${COLOR_META.yellow.hex}" stroke="#1e293b" stroke-width="4" />`);
@@ -126,27 +111,32 @@ export function renderDiceFaces(containerEl, value, rolling = false) {
   }).join('');
 }
 
-/**
- * Computes screen percentage positions with neat clustering when multiple tokens share a square.
- */
-function computeClusteredPositions(state, overrideProgress = null) {
+export function computeClusteredPositions(state, overrideItem = null) {
   const items = [];
   for (const color of state.activeColors) {
-    const list = state.tokens[color];
+    const list = state.tokens[color] || [];
     for (let i = 0; i < list.length; i += 1) {
+      let coords;
+      let isOverride = false;
       let prog = list[i];
-      if (overrideProgress && overrideProgress.color === color && overrideProgress.tokenIdx === i) {
-        prog = overrideProgress.progress;
+      if (overrideItem && overrideItem.color === color && overrideItem.tokenIdx === i) {
+        isOverride = true;
+        if (overrideItem.coords) {
+          coords = overrideItem.coords;
+        } else {
+          prog = overrideItem.progress;
+          coords = getTokenCoords(color, i, prog);
+        }
+      } else {
+        coords = getTokenCoords(color, i, prog);
       }
-      const [x, y] = getTokenCoords(color, i, prog);
-      items.push({ color, tokenIdx: i, prog, x, y });
+      items.push({ color, tokenIdx: i, prog, x: coords[0], y: coords[1], isOverride });
     }
   }
 
-  // Group tokens that sit on the exact same tile (on track/home stretch, not yard)
   const groups = new Map();
   for (const item of items) {
-    const key = item.prog >= 0 && item.prog < 56
+    const key = !item.isOverride && item.prog >= 0 && item.prog < 56
       ? `${item.x.toFixed(2)},${item.y.toFixed(2)}`
       : `${item.color}_${item.tokenIdx}`;
     if (!groups.has(key)) groups.set(key, []);
@@ -191,7 +181,9 @@ export class LudoBoardUI {
     this.tokenEls = new Map();
     this.diceEls = new Map();
     this.podEls = new Map();
+    this.bubbleTimers = new Map();
     this.diceAnimTimer = null;
+    this.burstTimer = null;
     this.buildDom();
   }
 
@@ -220,12 +212,24 @@ export class LudoBoardUI {
           <div class="board-frame">
             ${buildLudoBoardSvg()}
             <div class="tokens-layer" id="tokensLayer"></div>
+            <div class="board-burst hidden" id="boardBurstBadge"></div>
+            <div class="chat-bubble pos-tl hidden" id="bubble-red"></div>
+            <div class="chat-bubble pos-tr hidden" id="bubble-green"></div>
+            <div class="chat-bubble pos-bl hidden" id="bubble-blue"></div>
+            <div class="chat-bubble pos-br hidden" id="bubble-yellow"></div>
           </div>
         </div>
 
         <div class="pods-row bottom-pods">
           ${this.renderPodHtml('blue', 'left')}
           ${this.renderPodHtml('yellow', 'right')}
+        </div>
+
+        <div class="online-chat-strip hidden" id="onlineChatStrip">
+          <div class="quick-emojis">
+            ${['😂', '🔥', '👏', '😮', '🎲'].map((e) => `<button type="button" class="qe-btn" data-qe="${e}">${e}</button>`).join('')}
+          </div>
+          <button type="button" class="open-chat-btn" id="btnOpenGameChat">💬 Chat</button>
         </div>
 
         <div class="board-status-banner" id="boardStatusBanner">Tap dice to roll</div>
@@ -235,6 +239,9 @@ export class LudoBoardUI {
     this.tokensLayer = this.root.querySelector('#tokensLayer');
     this.statusBanner = this.root.querySelector('#boardStatusBanner');
     this.soundIcon = this.root.querySelector('#boardSoundIcon');
+    this.burstEl = this.root.querySelector('#boardBurstBadge');
+    this.onlineChatStrip = this.root.querySelector('#onlineChatStrip');
+    this.openChatBtn = this.root.querySelector('#btnOpenGameChat');
 
     for (const c of COLORS) {
       this.podEls.set(c, this.root.querySelector(`#pod-${c}`));
@@ -243,11 +250,15 @@ export class LudoBoardUI {
       diceBtn.addEventListener('click', () => this.handlers.onRollClick(c));
     }
 
+    this.root.querySelectorAll('[data-qe]').forEach((btn) => {
+      btn.addEventListener('click', () => this.handlers.onQuickChat(btn.dataset.qe));
+    });
+    this.openChatBtn.addEventListener('click', () => this.handlers.onOpenChat());
+
     this.root.querySelector('#btnBoardSound').addEventListener('click', () => {
       this.handlers.onToggleSound();
     });
 
-    // Secret pairing reveal gesture: long-press Settings (600ms) OR tap Crown 3 times
     const settingsBtn = this.root.querySelector('#btnBoardSettings');
     let holdTimer = null;
     let heldFired = false;
@@ -260,17 +271,14 @@ export class LudoBoardUI {
         this.handlers.onOpenPairing();
       }, 600);
     };
-    const cancelHold = () => {
-      clearTimeout(holdTimer);
-    };
+    const cancelHold = () => { clearTimeout(holdTimer); };
 
     settingsBtn.addEventListener('pointerdown', startHold);
     settingsBtn.addEventListener('pointerup', cancelHold);
     settingsBtn.addEventListener('pointerleave', cancelHold);
     settingsBtn.addEventListener('pointercancel', cancelHold);
     settingsBtn.addEventListener('click', () => {
-      if (heldFired) return;
-      this.handlers.onOpenSettings();
+      if (!heldFired) this.handlers.onOpenSettings();
     });
 
     const crownEl = this.root.querySelector('#boardBrandCrown');
@@ -284,9 +292,7 @@ export class LudoBoardUI {
         this.handlers.onOpenPairing();
         return;
       }
-      tapResetTimer = setTimeout(() => {
-        tapCount = 0;
-      }, 1300);
+      tapResetTimer = setTimeout(() => { tapCount = 0; }, 1300);
     });
   }
 
@@ -298,7 +304,7 @@ export class LudoBoardUI {
     `;
     const cardHtml = `
       <div class="player-card card-${color}">
-        <div class="player-avatar">${color[0].toUpperCase()}</div>
+        <div class="player-avatar" id="pavatar-${color}">${color[0].toUpperCase()}</div>
         <div class="player-meta">
           <div class="player-name" id="pname-${color}">Player</div>
           <div class="player-sub" id="psub-${color}">Ready</div>
@@ -313,7 +319,7 @@ export class LudoBoardUI {
     `;
   }
 
-  ensureTokens(state) {
+  ensureTokens(state, avatarDataUrl = null) {
     this.tokensLayer.innerHTML = '';
     this.tokenEls.clear();
 
@@ -324,7 +330,11 @@ export class LudoBoardUI {
         el.className = `ludo-token token-${color}`;
         el.dataset.color = color;
         el.dataset.idx = String(i);
-        el.innerHTML = '<span class="token-cap"></span>';
+        if (avatarDataUrl && color === state.humanColor) {
+          el.innerHTML = `<img class="token-photo-cap" src="${avatarDataUrl}" alt="avatar" />`;
+        } else {
+          el.innerHTML = '<span class="token-cap"></span>';
+        }
         el.addEventListener('click', () => {
           this.handlers.onTokenClick(color, i);
         });
@@ -334,15 +344,24 @@ export class LudoBoardUI {
     }
   }
 
-  update(state, legalMoves = [], overrideProgress = null, soundMuted = false) {
+  update(state, legalMoves = [], overrideItem = null, options = {}) {
+    const {
+      soundMuted = false,
+      onlineMyColor = null,
+      unreadChat = 0,
+      avatarDataUrl = null,
+    } = options;
+
     this.soundIcon.textContent = soundMuted ? '🔇' : '🔊';
     const currentColor = state.activeColors[state.currentIdx];
 
     if (this.tokenEls.size !== state.activeColors.length * 4) {
-      this.ensureTokens(state);
+      this.ensureTokens(state, avatarDataUrl);
     }
 
-    // Update corner pods & dice
+    this.onlineChatStrip.classList.toggle('hidden', state.mode !== 'online');
+    this.openChatBtn.textContent = unreadChat > 0 ? `💬 Chat (${unreadChat})` : '💬 Chat';
+
     for (const color of COLORS) {
       const player = state.players[color];
       const pod = this.podEls.get(color);
@@ -351,6 +370,7 @@ export class LudoBoardUI {
       const nameEl = this.root.querySelector(`#pname-${color}`);
       const subEl = this.root.querySelector(`#psub-${color}`);
       const rankEl = this.root.querySelector(`#prank-${color}`);
+      const avatarEl = this.root.querySelector(`#pavatar-${color}`);
 
       if (!player.active) {
         pod.classList.add('inactive');
@@ -359,6 +379,7 @@ export class LudoBoardUI {
         nameEl.textContent = 'Empty';
         subEl.textContent = '';
         rankEl.textContent = '';
+        avatarEl.innerHTML = color[0].toUpperCase();
         renderDiceFaces(diceFace, 1, false);
         continue;
       }
@@ -367,32 +388,39 @@ export class LudoBoardUI {
       const isTurn = color === currentColor && state.phase !== 'FINISHED';
       pod.classList.toggle('active-turn', isTurn);
 
+      if (avatarDataUrl && color === state.humanColor) {
+        avatarEl.innerHTML = `<img class="pod-photo-img" src="${avatarDataUrl}" alt="3d" />`;
+      } else {
+        avatarEl.textContent = player.rank ? `#${player.rank}` : color[0].toUpperCase();
+      }
+
       nameEl.textContent = player.name;
+      const isAllowedLocal = !onlineMyColor || onlineMyColor === color;
+
       if (player.rank) {
         rankEl.textContent = `#${player.rank}`;
         subEl.textContent = player.rank === 1 ? 'Winner 👑' : 'Finished';
       } else if (isTurn) {
         rankEl.textContent = '';
         subEl.textContent = state.phase === 'ROLL'
-          ? (player.isAi ? 'Thinking...' : 'Tap Dice!')
+          ? (player.isAi ? 'Thinking...' : isAllowedLocal ? 'Tap Dice!' : "Friend's Turn")
           : state.phase === 'SELECT'
-            ? (player.isAi ? 'Moving...' : 'Pick Pawn')
+            ? (player.isAi ? 'Moving...' : isAllowedLocal ? 'Pick Pawn' : 'Moving...')
             : 'Rolling...';
       } else {
         rankEl.textContent = '';
-        subEl.textContent = player.isAi ? 'Bot' : 'Waiting';
+        subEl.textContent = onlineMyColor === color ? 'You' : (player.isAi ? 'Bot' : 'Waiting');
       }
 
-      const canClickDice = isTurn && state.phase === 'ROLL' && !player.isAi;
+      const canClickDice = isTurn && state.phase === 'ROLL' && !player.isAi && isAllowedLocal;
       diceBtn.disabled = !canClickDice;
       diceBtn.classList.toggle('can-roll', canClickDice);
       const shownVal = isTurn ? (state.diceValue || 6) : 1;
       renderDiceFaces(diceFace, shownVal, isTurn && state.phase === 'ROLLING');
     }
 
-    // Update token positions & legal highlight
     const movableSet = new Set(legalMoves.map((m) => `${currentColor}_${m.tokenIdx}`));
-    const placed = computeClusteredPositions(state, overrideProgress);
+    const placed = computeClusteredPositions(state, overrideItem);
 
     for (const item of placed) {
       const key = `${item.color}_${item.tokenIdx}`;
@@ -403,12 +431,12 @@ export class LudoBoardUI {
       el.style.top = `${(item.y / 15) * 100}%`;
       el.style.setProperty('--tok-scale', String(item.scale));
 
-      const movable = state.phase === 'SELECT' && !state.players[currentColor].isAi && movableSet.has(key);
+      const isAllowedLocal = !onlineMyColor || onlineMyColor === currentColor;
+      const movable = state.phase === 'SELECT' && !state.players[currentColor].isAi && isAllowedLocal && movableSet.has(key);
       el.classList.toggle('movable', movable);
       el.classList.toggle('finished-pawn', item.prog === 56);
     }
 
-    // Status banner
     this.statusBanner.textContent = state.lastEvent?.message || 'Your turn';
   }
 
@@ -437,5 +465,32 @@ export class LudoBoardUI {
     el.classList.remove('hopping');
     void el.offsetWidth;
     el.classList.add('hopping');
+  }
+
+  showBurst(x, y, label, isCapture = false) {
+    clearTimeout(this.burstTimer);
+    this.burstEl.style.left = `${(x / 15) * 100}%`;
+    this.burstEl.style.top = `${(y / 15) * 100}%`;
+    this.burstEl.textContent = label;
+    this.burstEl.className = `board-burst ${isCapture ? 'is-cut' : 'is-home'}`;
+    this.burstTimer = setTimeout(() => {
+      this.burstEl.classList.add('hidden');
+    }, 750);
+  }
+
+  showChatBubble(color, senderName, text) {
+    const el = this.root.querySelector(`#bubble-${color}`);
+    if (!el) return;
+    clearTimeout(this.bubbleTimers.get(color));
+    el.innerHTML = `<span class="cb-name" style="color:${COLOR_META[color].light}">${this.esc(senderName)}:</span> <span>${this.esc(text)}</span>`;
+    el.style.borderColor = COLOR_META[color].hex;
+    el.classList.remove('hidden');
+    this.bubbleTimers.set(color, setTimeout(() => {
+      el.classList.add('hidden');
+    }, 3400));
+  }
+
+  esc(s) {
+    return String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 }

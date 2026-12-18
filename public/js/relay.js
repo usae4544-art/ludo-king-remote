@@ -40,9 +40,9 @@ export function formatPairingCode(code) {
   return `${clean.slice(0, 3)} ${clean.slice(3)}`;
 }
 
-function makeClientId(role) {
-  const rnd = Math.random().toString(36).slice(2, 8);
-  return `lk_${role}_${Date.now().toString(36).slice(-4)}_${rnd}`;
+function makeSenderId() {
+  const rnd = Math.random().toString(36).slice(2, 9);
+  return `w_${Date.now().toString(36).slice(-4)}_${rnd}`;
 }
 
 function getLocalWsUrl() {
@@ -50,18 +50,20 @@ function getLocalWsUrl() {
   const { protocol, host, hostname } = window.location;
   if (!host || !hostname) return null;
   if (hostname === 'appassets.androidplatform.net' || hostname === 'null') return null;
+  if (hostname.endsWith('.github.io')) return null;
   if (protocol !== 'http:' && protocol !== 'https:') return null;
   const wsProto = protocol === 'https:' ? 'wss:' : 'ws:';
   return `${wsProto}//${host}/ws`;
 }
 
 /**
- * Creates a resilient cross-phone relay client over MQTT-over-WSS, local /ws, and BroadcastChannel.
+ * Creates a cross-platform relay client over MQTT-over-WSS, local /ws, and BroadcastChannel.
  */
 export function createRelayClient(options) {
   const {
     role, // 'host' | 'remote'
     code,
+    topicPrefix = 'ludoking-antigem-v1',
     brokers = DEFAULT_MQTT_BROKERS,
     enableLocalWs = true,
     enableBroadcast = true,
@@ -70,12 +72,13 @@ export function createRelayClient(options) {
   } = options;
 
   const cleanCode = normalizePairingCode(code);
+  const selfId = makeSenderId();
   const subTopic = role === 'host'
-    ? `ludoking-antigem-v1/${cleanCode}/cmd`
-    : `ludoking-antigem-v1/${cleanCode}/state`;
+    ? `${topicPrefix}/${cleanCode}/cmd`
+    : `${topicPrefix}/${cleanCode}/state`;
   const pubTopic = role === 'host'
-    ? `ludoking-antigem-v1/${cleanCode}/state`
-    : `ludoking-antigem-v1/${cleanCode}/cmd`;
+    ? `${topicPrefix}/${cleanCode}/state`
+    : `${topicPrefix}/${cleanCode}/cmd`;
 
   let closed = false;
   const seenMsgIds = new Set();
@@ -91,7 +94,7 @@ export function createRelayClient(options) {
     if (seenMsgIds.has(msgId)) return true;
     seenMsgIds.add(msgId);
     seenQueue.push(msgId);
-    if (seenQueue.length > 250) {
+    if (seenQueue.length > 300) {
       const oldest = seenQueue.shift();
       seenMsgIds.delete(oldest);
     }
@@ -103,7 +106,9 @@ export function createRelayClient(options) {
     try {
       const msg = JSON.parse(rawStr);
       if (!msg || typeof msg !== 'object') return;
-      if (msg.from === role) return;
+      if (msg.senderId && msg.senderId === selfId) return;
+      if (!msg.senderId && msg.from === role) return;
+      if (msg._code && msg._code !== cleanCode) return;
       if (markSeen(msg.msgId)) return;
       onMessage(msg, transportLabel);
     } catch {
@@ -134,6 +139,7 @@ export function createRelayClient(options) {
       pingTimer: null,
       retryTimer: null,
       packetId: 10 + index,
+      failCount: 0,
     };
     mqttConns.push(conn);
 
@@ -157,7 +163,7 @@ export function createRelayClient(options) {
             ws.close();
             return;
           }
-          ws.send(encodeConnect(makeClientId(role), 20));
+          ws.send(encodeConnect(`lk_${selfId.slice(-6)}_${Math.floor(Math.random() * 900 + 100)}`, 20));
         };
 
         ws.onmessage = (ev) => {
@@ -180,6 +186,7 @@ export function createRelayClient(options) {
             if (pkt.type === 'CONNACK') {
               clearTimeout(handshakeTimeout);
               if (pkt.returnCode === 0) {
+                conn.failCount = 0;
                 conn.packetId = (conn.packetId % 60000) + 1;
                 ws.send(encodeSubscribe(conn.packetId, subTopic));
                 conn.ready = true;
@@ -205,13 +212,14 @@ export function createRelayClient(options) {
           conn.ready = false;
           reportStatus();
           if (!closed) {
+            conn.failCount = Math.min(4, conn.failCount + 1);
             clearTimeout(conn.retryTimer);
-            conn.retryTimer = setTimeout(connect, 2500);
+            conn.retryTimer = setTimeout(connect, Math.min(12000, 2500 * conn.failCount));
           }
         };
       } catch {
         if (!closed) {
-          conn.retryTimer = setTimeout(connect, 3000);
+          conn.retryTimer = setTimeout(connect, 3500);
         }
       }
     };
@@ -234,7 +242,7 @@ export function createRelayClient(options) {
             ws.close();
             return;
           }
-          ws.send(JSON.stringify({ kind: 'JOIN', room: cleanCode, role }));
+          ws.send(JSON.stringify({ kind: 'JOIN', room: `${topicPrefix}_${cleanCode}`, role }));
           localWsReady = true;
           reportStatus();
         };
@@ -245,10 +253,10 @@ export function createRelayClient(options) {
         ws.onclose = () => {
           localWsReady = false;
           reportStatus();
-          if (!closed) setTimeout(connect, 2500);
+          if (!closed) setTimeout(connect, 3000);
         };
       } catch {
-        // Ignore when local WS is unavailable
+        // Ignore
       }
     };
 
@@ -256,7 +264,7 @@ export function createRelayClient(options) {
   }
 
   if (enableBroadcast && typeof BroadcastChannel !== 'undefined') {
-    bc = new BroadcastChannel(`ludoking-antigem-v1-${cleanCode}`);
+    bc = new BroadcastChannel(`${topicPrefix}-${cleanCode}`);
     bc.onmessage = (ev) => {
       handleIncomingPayload(typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data), 'TabSync');
     };
@@ -268,13 +276,16 @@ export function createRelayClient(options) {
 
   return {
     code: cleanCode,
+    selfId,
     send(payloadObj) {
       if (closed) return false;
       seq += 1;
       const envelope = {
         ...payloadObj,
         from: role,
-        msgId: `${role}_${Date.now().toString(36)}_${seq}`,
+        senderId: selfId,
+        _code: cleanCode,
+        msgId: `${selfId}_${Date.now().toString(36)}_${seq}`,
         ts: Date.now(),
       };
       const raw = JSON.stringify(envelope);
@@ -287,7 +298,7 @@ export function createRelayClient(options) {
         }
       }
       if (localWsReady && localWs && localWs.readyState === 1) {
-        localWs.send(JSON.stringify({ kind: 'RELAY', room: cleanCode, payload: raw }));
+        localWs.send(JSON.stringify({ kind: 'RELAY', room: `${topicPrefix}_${cleanCode}`, payload: raw }));
         sentAny = true;
       }
       if (bc) {

@@ -139,9 +139,18 @@ data class MatchState(
         get() = activeColors[currentIdx]
 }
 
+enum class CharacterStyle(val title: String, val emoji: String, val rimHex: Long, val bodyHex: Long) {
+    ROYAL_KING("Royal King", "👑", 0xFFFACC15, 0xFF1D4ED8),
+    GOLDEN_KNIGHT("Knight", "🛡️", 0xFFFDE047, 0xFF047857),
+    CYBER_HERO("Cyber Hero", "⚡", 0xFF38BDF8, 0xFF6D28D9),
+    STAR_CHAMP("Superstar", "😎", 0xFFFB7185, 0xFFBE123C)
+}
+
 data class PlayerProfile(
     val name: String = "King",
     val avatarIndex: Int = 0,
+    val characterStyle: CharacterStyle = CharacterStyle.ROYAL_KING,
+    val hasCustomPhoto: Boolean = false,
     val wins: Int = 0,
     val gamesPlayed: Int = 0,
     val coins: Int = 500,

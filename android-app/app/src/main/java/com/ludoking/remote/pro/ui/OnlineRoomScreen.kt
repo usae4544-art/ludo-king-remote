@@ -51,12 +51,15 @@ import com.ludoking.remote.pro.model.OnlineRoomUiState
 @Composable
 fun OnlineRoomScreen(
     state: OnlineRoomUiState,
+    inviteUrl: String,
     onBack: () -> Unit,
     onUpdateUi: ((OnlineRoomUiState) -> OnlineRoomUiState) -> Unit,
     onCreateRoom: () -> Unit,
     onJoinRoom: () -> Unit,
     onStartMatch: () -> Unit,
     onCopyCode: (String) -> Unit,
+    onCopyInviteLink: () -> Unit,
+    onShareInviteLink: () -> Unit,
     onRequestAvPermissions: () -> Unit,
     onToggleMic: () -> Unit,
     onToggleCam: () -> Unit,
@@ -279,6 +282,50 @@ fun OnlineRoomScreen(
                         )
                         OutlinedButton(onClick = { onCopyCode(state.roomCode) }) {
                             Text("Copy", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    // Shareable Browser Play Link (Works even if friend doesn't have the APK!)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0x99020617))
+                            .border(1.dp, Color(0x6638BDF8), RoundedCornerShape(14.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "DIRECT WEB LINK (App na ho tab bhi browser me khulega)",
+                            color = Color(0xFF7DD3FC),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            inviteUrl,
+                            color = Color(0xFFE0F2FE),
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onShareInviteLink,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E), contentColor = Color(0xFF031A0B)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("📤 Share Link", fontSize = 12.sp, fontWeight = FontWeight.Black)
+                            }
+                            OutlinedButton(
+                                onClick = onCopyInviteLink,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("🔗 Copy Link", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
 

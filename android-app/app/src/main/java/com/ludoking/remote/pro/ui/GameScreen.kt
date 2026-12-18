@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ludoking.remote.pro.BuildConfig
+import com.ludoking.remote.pro.model.CharacterStyle
 import com.ludoking.remote.pro.model.GameMode
 import com.ludoking.remote.pro.model.MatchState
 import com.ludoking.remote.pro.model.PeerMediaState
@@ -205,6 +207,8 @@ fun GameScreen(
                     camOn = mRed.camOn,
                     micOn = mRed.micOn,
                     mirror = isOnline && state.onlineUi.myColor == PlayerColor.RED && state.onlineUi.frontCamera,
+                    avatarBitmap = if (match.humanColor == PlayerColor.RED) state.avatarBitmap else null,
+                    charStyle = state.profile.characterStyle,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
@@ -221,6 +225,8 @@ fun GameScreen(
                     camOn = mGreen.camOn,
                     micOn = mGreen.micOn,
                     mirror = isOnline && state.onlineUi.myColor == PlayerColor.GREEN && state.onlineUi.frontCamera,
+                    avatarBitmap = if (match.humanColor == PlayerColor.GREEN) state.avatarBitmap else null,
+                    charStyle = state.profile.characterStyle,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
@@ -238,7 +244,11 @@ fun GameScreen(
                     theme = theme,
                     legalMoves = state.legalMoves,
                     animatingPawn = state.animatingPawn,
+                    trailPoints = state.trailPoints,
+                    returningPawn = state.returningPawn,
                     burst = state.burst,
+                    avatarBitmap = state.avatarBitmap,
+                    avatarColor = match.humanColor,
                     onPawnTapped = onPawnTap,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -281,6 +291,8 @@ fun GameScreen(
                     camOn = mBlue.camOn,
                     micOn = mBlue.micOn,
                     mirror = isOnline && state.onlineUi.myColor == PlayerColor.BLUE && state.onlineUi.frontCamera,
+                    avatarBitmap = if (match.humanColor == PlayerColor.BLUE) state.avatarBitmap else null,
+                    charStyle = state.profile.characterStyle,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
@@ -297,6 +309,8 @@ fun GameScreen(
                     camOn = mYellow.camOn,
                     micOn = mYellow.micOn,
                     mirror = isOnline && state.onlineUi.myColor == PlayerColor.YELLOW && state.onlineUi.frontCamera,
+                    avatarBitmap = if (match.humanColor == PlayerColor.YELLOW) state.avatarBitmap else null,
+                    charStyle = state.profile.characterStyle,
                     onDiceClick = onDiceClick,
                     modifier = Modifier.weight(1f)
                 )
@@ -527,11 +541,21 @@ fun GameScreen(
             onDismissRequest = {},
             containerColor = Color(0xFF0E245C),
             title = {
+                val champ = match.winners.firstOrNull()
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("🏆", fontSize = 42.sp)
+                    if (champ != null && champ == match.humanColor) {
+                        Character3DAvatar(
+                            photoBitmap = state.avatarBitmap,
+                            fallbackEmoji = "🏆",
+                            style = state.profile.characterStyle,
+                            size = 76.dp
+                        )
+                    } else {
+                        Text("🏆", fontSize = 44.sp)
+                    }
                     Text("Match Complete!", color = Color(0xFFFACC15), fontWeight = FontWeight.Black)
                 }
             },
@@ -598,6 +622,8 @@ private fun PlayerCornerPod(
     camOn: Boolean,
     micOn: Boolean,
     mirror: Boolean,
+    avatarBitmap: ImageBitmap?,
+    charStyle: CharacterStyle,
     onDiceClick: (PlayerColor) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -655,16 +681,37 @@ private fun PlayerCornerPod(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            RtcVideoPipBox(
-                color = color,
-                rankText = if (seat.rank != null) "#${seat.rank}" else null,
-                videoTrack = videoTrack,
-                eglBase = eglBase,
-                camOn = isOnlineMode && camOn && seat.active,
-                micOn = micOn,
-                mirror = mirror,
-                showMediaBadges = isOnlineMode && seat.active
-            )
+            if (isOnlineMode && camOn && videoTrack != null && seat.active) {
+                RtcVideoPipBox(
+                    color = color,
+                    rankText = if (seat.rank != null) "#${seat.rank}" else null,
+                    videoTrack = videoTrack,
+                    eglBase = eglBase,
+                    camOn = true,
+                    micOn = micOn,
+                    mirror = mirror,
+                    showMediaBadges = seat.active
+                )
+            } else if (avatarBitmap != null && seat.active) {
+                Character3DAvatar(
+                    photoBitmap = avatarBitmap,
+                    fallbackEmoji = charStyle.emoji,
+                    style = charStyle,
+                    size = 38.dp,
+                    animateFloat = false
+                )
+            } else {
+                RtcVideoPipBox(
+                    color = color,
+                    rankText = if (seat.rank != null) "#${seat.rank}" else null,
+                    videoTrack = null,
+                    eglBase = null,
+                    camOn = false,
+                    micOn = micOn,
+                    mirror = mirror,
+                    showMediaBadges = isOnlineMode && seat.active
+                )
+            }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(

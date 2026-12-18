@@ -1,5 +1,8 @@
 package com.ludoking.remote.pro.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -64,6 +67,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +79,7 @@ import com.ludoking.remote.pro.BuildConfig
 import com.ludoking.remote.pro.engine.BoardGeometry
 import com.ludoking.remote.pro.model.BoardTheme
 import com.ludoking.remote.pro.model.BotDifficulty
+import com.ludoking.remote.pro.model.CharacterStyle
 import com.ludoking.remote.pro.model.GameMode
 import com.ludoking.remote.pro.model.PlayerColor
 import com.ludoking.remote.pro.viewmodel.AppUiState
@@ -85,7 +90,9 @@ private val AVATAR_EMOJIS = listOf("👑", "🦁", "🐯", "🦅", "💎", "🔥
 @Composable
 fun HomeScreen(
     state: AppUiState,
-    onEditProfile: (String, Int) -> Unit,
+    onEditProfile: (String, Int, CharacterStyle) -> Unit,
+    onUploadAvatarPhoto: (Uri) -> Unit,
+    onRemoveAvatarPhoto: () -> Unit,
     onSelectTheme: (BoardTheme) -> Unit,
     onToggleSound: () -> Unit,
     onUpdateSetup: ((MatchSetupConfig) -> MatchSetupConfig) -> Unit,
@@ -138,21 +145,18 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0x66061230))
-                        .border(1.5.dp, Color(0x88FACC15), RoundedCornerShape(50))
+                        .background(Color(0x88061230))
+                        .border(1.5.dp, Color(0x99FACC15), RoundedCornerShape(50))
                         .clickable { showProfileDialog = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(Color(0xFFFACC15), Color(0xFFD97706)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(AVATAR_EMOJIS[state.profile.avatarIndex % AVATAR_EMOJIS.size], fontSize = 18.sp)
-                    }
+                    Character3DAvatar(
+                        photoBitmap = state.avatarBitmap,
+                        fallbackEmoji = AVATAR_EMOJIS[state.profile.avatarIndex % AVATAR_EMOJIS.size],
+                        style = state.profile.characterStyle,
+                        size = 42.dp
+                    )
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
@@ -492,9 +496,13 @@ fun HomeScreen(
         ProfileEditDialog(
             currentName = state.profile.name,
             currentAvatar = state.profile.avatarIndex,
+            currentStyle = state.profile.characterStyle,
+            avatarBitmap = state.avatarBitmap,
+            onUploadPhoto = onUploadAvatarPhoto,
+            onRemovePhoto = onRemoveAvatarPhoto,
             onDismiss = { showProfileDialog = false },
-            onSave = { name, av ->
-                onEditProfile(name, av)
+            onSave = { name, av, style ->
+                onEditProfile(name, av, style)
                 showProfileDialog = false
             }
         )
@@ -614,19 +622,55 @@ private fun ModeTileCard(
 private fun ProfileEditDialog(
     currentName: String,
     currentAvatar: Int,
+    currentStyle: CharacterStyle,
+    avatarBitmap: ImageBitmap?,
+    onUploadPhoto: (Uri) -> Unit,
+    onRemovePhoto: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, Int) -> Unit
+    onSave: (String, Int, CharacterStyle) -> Unit
 ) {
     var name by remember { mutableStateOf(currentName) }
     var avatar by remember { mutableIntStateOf(currentAvatar) }
+    var style by remember { mutableStateOf(currentStyle) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) onUploadPhoto(uri)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF0E245C),
         titleContentColor = Color(0xFFFACC15),
-        title = { Text("Edit Profile", fontWeight = FontWeight.Black) },
+        title = { Text("3D Character & Profile", fontWeight = FontWeight.Black) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Character3DAvatar(
+                    photoBitmap = avatarBitmap,
+                    fallbackEmoji = AVATAR_EMOJIS[avatar % AVATAR_EMOJIS.size],
+                    style = style,
+                    size = 86.dp
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { photoPicker.launch("image/*") },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                    ) {
+                        Text("📷 Apni Photo Dalein", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (avatarBitmap != null) {
+                        TextButton(onClick = onRemovePhoto) {
+                            Text("Remove", color = Color(0xFFF87171), fontSize = 12.sp)
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = name,
                     onValueChange = { if (it.length <= 14) name = it },
@@ -638,20 +682,51 @@ private fun ProfileEditDialog(
                         unfocusedBorderColor = Color(0x8894A3B8),
                         focusedLabelColor = Color(0xFFFACC15),
                         unfocusedLabelColor = Color(0xFFCBD5E1)
-                    )
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Text("Select Avatar", color = Color(0xFFCBD5E1), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AVATAR_EMOJIS.forEachIndexed { idx, emoji ->
-                        Box(
+
+                Text("3D COSTUME STYLE", color = Color(0xFFFDE047), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CharacterStyle.entries.forEach { st ->
+                        val sel = st == style
+                        Column(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(if (avatar == idx) Color(0xFFFACC15) else Color(0xFF1E3A8A))
-                                .clickable { avatar = idx },
-                            contentAlignment = Alignment.Center
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) Color(st.bodyHex) else Color(0xFF091538))
+                                .border(
+                                    1.5.dp,
+                                    if (sel) Color(0xFFFACC15) else Color(0x44FFFFFF),
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { style = st }
+                                .padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(emoji, fontSize = 20.sp)
+                            Text(st.emoji, fontSize = 16.sp)
+                            Text(st.title, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
+
+                if (avatarBitmap == null) {
+                    Text("Fallback Emoji", color = Color(0xFFCBD5E1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AVATAR_EMOJIS.forEachIndexed { idx, emoji ->
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(if (avatar == idx) Color(0xFFFACC15) else Color(0xFF1E3A8A))
+                                    .clickable { avatar = idx },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(emoji, fontSize = 18.sp)
+                            }
                         }
                     }
                 }
@@ -659,7 +734,7 @@ private fun ProfileEditDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(name, avatar) },
+                onClick = { onSave(name, avatar, style) },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFACC15), contentColor = Color(0xFF1E1B08))
             ) {
                 Text("Save", fontWeight = FontWeight.Black)

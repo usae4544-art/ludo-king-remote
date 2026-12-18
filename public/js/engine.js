@@ -12,12 +12,22 @@ export const DEFAULT_NAMES = {
   yellow: 'Player 4',
 };
 
+function fairDieRoll() {
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return 1 + (arr[0] % 6);
+  }
+  return 1 + Math.floor(Math.random() * 6);
+}
+
 /**
  * Creates a fresh Ludo match state.
  */
 export function createMatch(options = {}) {
   const playerCount = [2, 3, 4].includes(options.playerCount) ? options.playerCount : 4;
-  const mode = options.mode === 'ai' ? 'ai' : 'pass';
+  const mode = ['ai', 'quick', 'online'].includes(options.mode) ? options.mode : 'pass';
+  const isQuick = mode === 'quick' || Boolean(options.quickRules);
   const activeColors = Array.isArray(options.activeColors) && options.activeColors.length >= 2
     ? options.activeColors.filter((c) => COLORS.includes(c))
     : getDefaultActiveColors(playerCount);
@@ -26,11 +36,13 @@ export function createMatch(options = {}) {
     ? options.humanColor
     : activeColors[0];
 
+  const useAi = mode === 'ai' || (mode === 'quick' && Boolean(options.quickWithBots));
+
   const players = {};
   const tokens = {};
   for (const color of COLORS) {
     const active = activeColors.includes(color);
-    const isAi = active && mode === 'ai' && color !== humanColor;
+    const isAi = active && useAi && color !== humanColor;
     const customName = options.names?.[color]?.trim();
     players[color] = {
       color,
@@ -39,7 +51,7 @@ export function createMatch(options = {}) {
       name: customName || (isAi ? `Bot ${color[0].toUpperCase()}${color.slice(1)}` : DEFAULT_NAMES[color]),
       rank: null,
     };
-    tokens[color] = active ? [-1, -1, -1, -1] : [];
+    tokens[color] = !active ? [] : isQuick ? [0, -1, -1, -1] : [-1, -1, -1, -1];
   }
 
   return {
@@ -49,16 +61,17 @@ export function createMatch(options = {}) {
     activeColors,
     humanColor,
     threeSixesRule: options.threeSixesRule !== false,
+    quickWinTargetCount: isQuick ? 1 : 4,
     players,
     tokens,
     currentIdx: 0,
     turnId: 1,
-    phase: 'ROLL', // 'ROLL' | 'ROLLING' | 'SELECT' | 'MOVING' | 'FINISHED'
+    phase: 'ROLL',
     diceValue: null,
     riggedDice: null,
     consecutiveSixes: 0,
     winners: [],
-    lastEvent: { type: 'START', message: 'Match started!' },
+    lastEvent: { type: 'START', message: `${players[activeColors[0]].name}'s turn — Tap dice!` },
   };
 }
 
@@ -66,9 +79,6 @@ export function getCurrentColor(state) {
   return state.activeColors[state.currentIdx] || state.activeColors[0];
 }
 
-/**
- * Finds all legal token moves for `color` given a dice roll 1..6.
- */
 export function getLegalMoves(state, color, roll) {
   if (!roll || roll < 1 || roll > 6) return [];
   const list = state.tokens[color] || [];
@@ -106,9 +116,6 @@ export function getLegalMoves(state, color, roll) {
   return moves;
 }
 
-/**
- * Finds capturable opponent tokens when `moverColor` lands at `progress` (0..50).
- */
 export function findCapturesAt(state, moverColor, progress) {
   const outerIdx = getOuterIndex(moverColor, progress);
   if (outerIdx === null || isSafeOuterIndex(outerIdx)) return [];
@@ -127,10 +134,6 @@ export function findCapturesAt(state, moverColor, progress) {
   return captured;
 }
 
-/**
- * Applies a dice roll (using `state.riggedDice` if present, else `forcedRoll` or random 1..6).
- * Returns `{ state, roll, legalMoves, threeSixesForfeit }`.
- */
 export function resolveDiceRoll(state, forcedRoll = null) {
   if (state.phase !== 'ROLL' && state.phase !== 'ROLLING') {
     throw new Error(`Cannot resolve roll during phase ${state.phase}`);
@@ -139,7 +142,7 @@ export function resolveDiceRoll(state, forcedRoll = null) {
   const color = getCurrentColor(state);
   let roll = state.riggedDice;
   if (roll == null) {
-    roll = forcedRoll != null ? forcedRoll : (1 + Math.floor(Math.random() * 6));
+    roll = forcedRoll != null ? forcedRoll : fairDieRoll();
   }
   roll = Math.max(1, Math.min(6, Math.trunc(roll)));
 
@@ -189,9 +192,6 @@ export function resolveDiceRoll(state, forcedRoll = null) {
   };
 }
 
-/**
- * Sets a remote dice override ONLY if turnId matches and turn is still awaiting/rolling.
- */
 export function applyRemoteDiceOverride(state, turnId, value, expectedColor = null) {
   if (value < 1 || value > 6 || !Number.isInteger(value)) return { accepted: false, state };
   if (state.turnId !== turnId) return { accepted: false, state };
@@ -204,9 +204,6 @@ export function applyRemoteDiceOverride(state, turnId, value, expectedColor = nu
   };
 }
 
-/**
- * Applies a chosen legal move for the current player and computes next turn / winner state.
- */
 export function commitTokenMove(state, tokenIdx) {
   const color = getCurrentColor(state);
   const roll = state.diceValue;
@@ -228,7 +225,9 @@ export function commitTokenMove(state, tokenIdx) {
 
   const nextPlayers = { ...state.players };
   const nextWinners = [...state.winners];
-  const playerFinishedAll = nextTokens[color].every((p) => p === 56);
+  const finishedCount = nextTokens[color].filter((p) => p === 56).length;
+  const targetNeed = state.quickWinTargetCount || 4;
+  const playerFinishedAll = finishedCount >= targetNeed;
 
   if (playerFinishedAll && !nextWinners.includes(color)) {
     nextWinners.push(color);
@@ -297,6 +296,7 @@ export function commitTokenMove(state, tokenIdx) {
         color,
         move,
         captures: move.captures,
+        reachedHome: move.kind === 'home',
         message: eventMsg,
       },
     };
@@ -307,6 +307,7 @@ export function commitTokenMove(state, tokenIdx) {
     color,
     move,
     captures: move.captures,
+    reachedHome: move.kind === 'home',
     message: playerFinishedAll ? `${nextPlayers[color].name} finished #${nextPlayers[color].rank}!` : eventMsg,
   });
 }
@@ -334,9 +335,6 @@ function advanceTurn(state, lastEvent) {
   };
 }
 
-/**
- * Heuristic AI move picker for VS COMPUTER mode.
- */
 export function chooseBestAiMove(state, color, roll) {
   const legal = getLegalMoves(state, color, roll);
   if (legal.length === 0) return null;
@@ -358,9 +356,8 @@ export function chooseBestAiMove(state, color, roll) {
     if (fromOuter !== null && isSafeOuterIndex(fromOuter) && !(toOuter !== null && isSafeOuterIndex(toOuter))) {
       score -= 18;
     }
-    if (m.toProgress > 50 && m.fromProgress <= 50) score += 45; // safely enter home stretch
+    if (m.toProgress > 50 && m.fromProgress <= 50) score += 45;
 
-    // Threat awareness: reward escaping danger and penalize landing ahead of enemies
     if (fromOuter !== null && !isSafeOuterIndex(fromOuter) && countThreatsBehind(state, color, fromOuter) > 0) {
       score += 28;
     }
@@ -393,10 +390,6 @@ function countThreatsBehind(state, myColor, myOuterIdx) {
   return threats;
 }
 
-/**
- * Returns whether all legal moves lead to identical board outcomes (e.g. only 1 token movable,
- * or multiple tokens sitting on the exact same progress).
- */
 export function hasSingleDistinctMove(legalMoves) {
   if (legalMoves.length <= 1) return legalMoves.length === 1;
   const firstProg = legalMoves[0].fromProgress;
